@@ -20,23 +20,23 @@ pub async fn database() -> laravel::Result<()> {
     let posts = [
         (
             &ada,
-            "Typed models catch schema mistakes at compile time",
-            "A Post model maps each Rust field to a column. Compare a column to the wrong type and the build fails before the query runs.",
+            "Why this example exists",
+            "Three pages, each one a step further: a static view, a single table query, and a query that reaches for a related table.",
         ),
         (
             &ada,
-            "Queries are just Rust expressions",
-            "Filters and ordering use typed columns such as Post::id.desc(), so column names are not strings that can silently drift.",
+            "One table, one query",
+            "The posts page reads every row from posts in a single query, newest first. No other table is touched.",
         ),
         (
             &grace,
-            "Relationships are eager loaded, never lazy",
-            "Loading a post with .with(Post::user) runs one query for the posts and one for their authors. Nothing is fetched by accident.",
+            "Two tables, one eager load",
+            "The post page loads the post and its author with one eager load: one query for the post, one for its user.",
         ),
         (
             &grace,
-            "Views are Jinja templates",
-            "Handlers return a view with the data it needs. Every value is HTML escaped unless it is explicitly marked safe.",
+            "Server-rendered views",
+            "Templates escape every value by default, and nothing is fetched until a handler asks for it.",
         ),
     ];
 
