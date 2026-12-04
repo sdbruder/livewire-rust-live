@@ -18,6 +18,10 @@ pub struct Counter {
     /// The search term the page's query string carries, which the browser may also edit.
     #[livewire(url(as = "q", use = "replace"))]
     pub search: String,
+    /// The page the browser is on, which stays in the URL even at its default and keeps the
+    /// `keep` key that other parts of the page own.
+    #[livewire(url(as = "page", use = "push", always_show = true, except = "keep"))]
+    pub page: i64,
     /// A choice the browser records once, which the server keeps in the session rather than in the
     /// snapshot, so it survives a page reload.
     #[livewire(session(key = "counter-selection"))]

@@ -326,16 +326,38 @@ async fn a_download_action_returns_a_file_instead_of_markup(app: Application) {
 
 #[laravel::test]
 async fn a_query_string_field_starts_from_the_page_url(app: Application) {
-    let response = app.get("/livewire/counter?q=widgets").await;
+    let response = app.get("/livewire/counter?q=widgets&page=3").await;
     response.assert_ok();
-    assert!(
-        response.text().contains("data-search>widgets<"),
-        "the query string reached the field"
+
+    let html = response.text();
+    assert!(html.contains("data-search>widgets<"), "the query string reached the field");
+    assert!(html.contains("data-page>page 3<"), "and reached the second field");
+}
+
+#[laravel::test]
+async fn the_url_effect_describes_each_query_string_field(app: Application) {
+    let html = app.get("/livewire/counter").await.text();
+    let effects: Value = serde_json::from_str(&unescape(
+        &attribute(&html, "wire:effects").expect("the element carries its effects"),
+    ))
+    .expect("valid JSON");
+
+    // The browser owns the URL: it reads the property from the component and writes the query
+    // string itself, so the server sends the descriptor rather than a value.
+    assert_eq!(
+        effects["url"]["search"],
+        json!({"as": "q", "use": "replace", "alwaysShow": false, "except": null}),
+        "an aliased key replaced in place"
+    );
+    assert_eq!(
+        effects["url"]["page"],
+        json!({"as": "page", "use": "push", "alwaysShow": true, "except": "keep"}),
+        "a pushed key that always shows and leaves another key out"
     );
 }
 
 #[laravel::test]
-async fn an_edited_query_string_field_reports_its_new_value(app: Application) {
+async fn an_update_does_not_resend_the_url_descriptor(app: Application) {
     let page = parse(&app.get("/livewire/counter?q=widgets").await.text());
 
     let response = app
@@ -345,23 +367,10 @@ async fn an_edited_query_string_field_reports_its_new_value(app: Application) {
         .await;
     response.assert_ok();
 
-    assert_eq!(response.json()["components"][0]["effects"]["url"], json!({"q": "bolts"}));
-}
-
-#[laravel::test]
-async fn an_unchanged_query_string_field_reports_nothing(app: Application) {
-    let page = parse(&app.get("/livewire/counter?q=widgets").await.text());
-
-    let response = app
-        .post(&page.update_uri)
-        .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
-        .await;
-    response.assert_ok();
-
+    // The browser registered the tracker when the component mounted, as upstream sends it once.
     assert!(
         response.json()["components"][0]["effects"].get("url").is_none(),
-        "an unchanged query value produces no url effect"
+        "the descriptor is a mount-time effect"
     );
 }
 
