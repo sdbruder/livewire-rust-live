@@ -1411,3 +1411,62 @@ async fn an_upload_past_the_configured_size_is_refused(app: Application) {
         refused.text()
     );
 }
+
+/// Asks for a signed URL, posts one file to it, and returns the stored temporary name.
+async fn upload_one(app: &Application, page: &Page, filename: &str, boundary: &str) -> String {
+    let asked = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "_startUpload", "params": ["photo"], "metadata": {}}]),
+        ))
+        .await;
+    assert!(asked.status().is_success(), "the URL is issued");
+    let url = asked.json()["components"][0]["effects"]["dispatches"][0]["params"]["url"]
+        .as_str()
+        .expect("a URL")
+        .to_owned();
+
+    let multipart = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"{filename}\"\r\nContent-Type: application/octet-stream\r\n\r\nbytes\r\n--{boundary}--\r\n"
+    );
+    let stored = app
+        .post(&url)
+        .header("accept", "application/json")
+        .header("x-csrf-token", &page.token)
+        .header("content-type", &format!("multipart/form-data; boundary={boundary}"))
+        .body(multipart)
+        .await;
+
+    assert_eq!(stored.status(), 200, "the file is stored: {}", stored.text());
+    let paths: Value = serde_json::from_str(&stored.text()).expect("paths");
+
+    paths["paths"][0]
+        .as_str()
+        .expect("a path")
+        .trim_start_matches("livewire-file:")
+        .to_owned()
+}
+
+#[laravel::test]
+async fn only_a_previewable_file_can_be_previewed(app: Application) {
+    let page = parse(&app.get("/livewire/upload").await.text());
+    let prefix = page
+        .update_uri
+        .strip_suffix("/update")
+        .expect("the update endpoint sits under the prefix")
+        .to_owned();
+
+    let picture = upload_one(&app, &page, "picture.png", "----previewpng").await;
+    let text = upload_one(&app, &page, "note.txt", "----previewtxt").await;
+
+    let shown = app.get(&format!("{prefix}/preview-file/{picture}")).await;
+    assert_eq!(shown.status(), 200, "a png may be previewed");
+    assert_eq!(shown.header("content-type"), Some("image/png"), "it is served with its own type");
+
+    let refused = app.get(&format!("{prefix}/preview-file/{text}")).await;
+    assert_eq!(refused.status(), 403, "a text file is not previewable");
+}
