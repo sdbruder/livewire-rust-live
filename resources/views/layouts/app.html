@@ -7,12 +7,43 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
         {{ livewire_styles() }}
         <style>
+            :root {
+                color-scheme: light dark;
+                --bg: #f8fafc;
+                --fg: #1f2937;
+                --muted: #64748b;
+                --card: #ffffff;
+                --line: #e2e8f0;
+                --accent: #7c3aed;
+                --error: #b91c1c;
+                --code-bg: #f8fafc;
+                --code-line: #e2e8f0;
+                --header-bg: #111827;
+                --header-fg: #f9fafb;
+                --header-muted: #cbd5e1;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    --bg: #0b0e14;
+                    --fg: #e2e8f0;
+                    --muted: #94a3b8;
+                    --card: #11161f;
+                    --line: #1f2733;
+                    --accent: #a78bfa;
+                    --error: #f87171;
+                    --code-bg: #0f141c;
+                    --code-line: #1f2733;
+                    --header-bg: #070a10;
+                    --header-fg: #e2e8f0;
+                    --header-muted: #94a3b8;
+                }
+            }
             * { box-sizing: border-box; }
             body {
                 margin: 0;
                 font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-                color: #1f2937;
-                background: #f8fafc;
+                color: var(--fg);
+                background: var(--bg);
                 line-height: 1.55;
             }
             header {
@@ -20,40 +51,53 @@
                 align-items: center;
                 justify-content: space-between;
                 padding: 1rem 2rem;
-                background: #111827;
-                color: #f9fafb;
+                background: var(--header-bg);
+                color: var(--header-fg);
             }
             header a { color: inherit; text-decoration: none; }
             header strong { letter-spacing: 0.02em; }
-            nav a { margin-left: 1.25rem; color: #cbd5e1; }
-            nav a:hover { color: #ffffff; }
+            nav a { margin-left: 1.25rem; color: var(--header-muted); }
+            nav a:hover { color: var(--header-fg); }
             main { max-width: 48rem; margin: 2.5rem auto; padding: 0 1.5rem; }
             h1 { margin-top: 0; }
             .card {
-                background: #ffffff;
-                border: 1px solid #e2e8f0;
+                background: var(--card);
+                border: 1px solid var(--line);
                 border-radius: 0.5rem;
                 padding: 1.25rem 1.5rem;
                 margin-bottom: 1rem;
             }
             .card h2 { margin: 0 0 0.25rem; font-size: 1.1rem; }
-            .muted { color: #64748b; font-size: 0.9rem; }
-            .posts { list-style: none; padding: 0; margin: 0; }
-            .posts li + li { border-top: 1px solid #e2e8f0; }
-            .posts a { display: block; padding: 0.9rem 0; color: #1d4ed8; text-decoration: none; }
-            .posts a:hover { text-decoration: underline; }
+            .muted { color: var(--muted); font-size: 0.9rem; }
+            .error { color: var(--error); }
+            a { color: var(--accent); }
+            .dialog {
+                background: var(--card);
+                border: 1px solid var(--line);
+                border-radius: 0.5rem;
+                padding: 1rem;
+                margin: 1rem;
+            }
+            input, button, select, textarea { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 4px; }
+            button { cursor: pointer; padding: 0.15rem 0.5rem; }
             .snippet {
                 margin: 0 0 1.25rem;
                 padding: 0.9rem 1rem;
-                background: #f8fafc;
-                border: 1px solid #e2e8f0;
+                background: var(--code-bg);
+                border: 1px solid var(--code-line);
                 border-radius: 8px;
                 overflow-x: auto;
                 font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
                 font-size: 0.82rem;
                 line-height: 1.55;
             }
+            .snippet pre { margin: 0; font: inherit; white-space: pre; }
             .snippet code { font-family: inherit; }
+            .snippet-dark { display: none; }
+            @media (prefers-color-scheme: dark) {
+                .snippet-light { display: none; }
+                .snippet-dark { display: block; }
+            }
         </style>
     </head>
     <body>

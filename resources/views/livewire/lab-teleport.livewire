@@ -9,7 +9,7 @@
 
     {% if open %}
         @teleport('body')
-            <div data-teleport-dialog style="border:1px solid #cbd5e1;border-radius:8px;padding:1rem;margin:1rem;background:#fff">
+            <div data-teleport-dialog class="dialog">
                 <p><strong>Teleported on the body.</strong> This element is not inside the card.</p>
                 <input type="text" wire:model.live="draft" data-teleport-input placeholder="type, then send">
                 <button type="button" wire:click="send" data-teleport-send>Send</button>

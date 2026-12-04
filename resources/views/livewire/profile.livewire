@@ -15,7 +15,7 @@
     <p>
         <button type="button" wire:click="reject" data-reject>Reject the name</button>
         {% if error("preferences.name") %}
-            <span data-profile-error style="color:#b91c1c">{{ error("preferences.name") }}</span>
+            <span data-profile-error class="error">{{ error("preferences.name") }}</span>
         {% endif %}
     </p>
 

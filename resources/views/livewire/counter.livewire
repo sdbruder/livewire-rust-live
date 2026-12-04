@@ -15,7 +15,7 @@
             <input type="text" wire:model.live="label" data-label>
         </label>
         {% if error("label") %}
-            <span data-label-error style="color:#b91c1c">{{ error("label") }}</span>
+            <span data-label-error class="error">{{ error("label") }}</span>
         {% endif %}
     </p>
 
