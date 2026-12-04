@@ -1367,3 +1367,47 @@ async fn an_upload_goes_through_a_signed_url(app: Application) {
         "the markup shows it"
     );
 }
+
+#[laravel::test]
+async fn an_upload_past_the_configured_size_is_refused(app: Application) {
+    let page = parse(&app.get("/livewire/upload").await.text());
+
+    let asked = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "_startUpload", "params": ["photo"], "metadata": {}}]),
+        ))
+        .await;
+
+    let body = asked.json();
+    let url = body["components"][0]["effects"]["dispatches"][0]["params"]["url"]
+        .as_str()
+        .expect("a URL")
+        .to_owned();
+
+    // The configured rules allow 12 MiB; this body is one megabyte past it.
+    let oversize = "x".repeat(13 * 1024 * 1024);
+    let boundary = "----livewireoversize";
+    let multipart = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"big.txt\"\r\nContent-Type: text/plain\r\n\r\n{oversize}\r\n--{boundary}--\r\n"
+    );
+
+    let refused = app
+        .post(&url)
+        .header("accept", "application/json")
+        .header("x-csrf-token", &page.token)
+        .header("content-type", &format!("multipart/form-data; boundary={boundary}"))
+        .body(multipart)
+        .await;
+
+    assert_eq!(refused.status(), 422, "the file is refused before it is stored: {}", refused.text());
+    assert!(
+        refused.text().contains("kilobytes"),
+        "the answer names the limit: {}",
+        refused.text()
+    );
+}
