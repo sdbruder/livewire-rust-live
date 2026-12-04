@@ -1508,3 +1508,41 @@ async fn a_streamed_answer_carries_its_frames_before_the_payload(app: Applicatio
         "the payload carries the snapshot: {payload}"
     );
 }
+
+#[laravel::test]
+async fn an_update_from_another_origin_is_refused(app: Application) {
+    let html = app.get("/livewire/counter").await.text();
+    let page = parse(&html);
+
+    let snapshot: Value = serde_json::from_str(&unescape(&page.snapshot)).expect("valid JSON");
+    assert_eq!(snapshot["memo"]["path"], "/livewire/counter", "the page's path is recorded");
+    assert_eq!(snapshot["memo"]["method"], "GET");
+    assert!(snapshot["memo"]["origin"].is_string(), "and the origin it was rendered on");
+
+    let stolen = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .header("origin", "https://elsewhere.test")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "increment", "params": [], "metadata": {}}]),
+        ))
+        .await;
+
+    assert_eq!(stolen.status(), 404, "a snapshot is not driven from another origin");
+
+    let allowed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "increment", "params": [], "metadata": {}}]),
+        ))
+        .await;
+
+    allowed.assert_ok();
+}
