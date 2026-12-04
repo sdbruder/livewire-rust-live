@@ -38,6 +38,9 @@ pub fn configure() -> ApplicationBuilder {
                     components
                         .register::<crate::livewire::post_card::PostCard>("post-card")
                         .expect("the post card is registered once");
+                    components
+                        .register::<crate::livewire::upload::Upload>("upload")
+                        .expect("the upload component is registered once");
                 },
             ));
         })

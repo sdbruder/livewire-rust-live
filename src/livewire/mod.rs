@@ -8,3 +8,4 @@ pub mod post_card;
 pub mod post_list;
 pub mod profile;
 pub mod ticker;
+pub mod upload;

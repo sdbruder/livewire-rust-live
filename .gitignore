@@ -15,3 +15,6 @@
 # Local environment
 .env
 /.cargo/config.local.toml
+
+# Livewire temporary uploads
+/storage/app/private/livewire-tmp/

@@ -1289,3 +1289,81 @@ async fn a_model_reference_fetches_its_row_before_the_render(app: Application) -
 
     Ok(())
 }
+
+#[laravel::test]
+async fn an_upload_goes_through_a_signed_url(app: Application) {
+    let page = parse(&app.get("/livewire/upload").await.text());
+
+    // The browser asks where to post, and the answer names a signed URL.
+    let asked = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "_startUpload", "params": ["photo"], "metadata": {}}]),
+        ))
+        .await;
+
+    asked.assert_ok();
+    let body = asked.json();
+    let dispatches = body["components"][0]["effects"]["dispatches"]
+        .as_array()
+        .expect("the answer dispatches the URL");
+    let event = dispatches
+        .iter()
+        .find(|event| event["name"] == "upload:generatedSignedUrl")
+        .expect("the client listens for that event");
+    let url = event["params"]["url"].as_str().expect("a URL").to_owned();
+    assert!(url.contains("signature="), "the URL is signed: {url}");
+
+    // An unsigned copy of the URL is refused before any file is read.
+    let unsigned = url.split('?').next().expect("a path").to_owned();
+    let refused = app.post(&unsigned).header("accept", "application/json").await;
+    assert_eq!(refused.status(), 401, "an unsigned upload is refused");
+
+    // The signed URL accepts the file the browser would send.
+    let boundary = "----livewiretest";
+    let multipart = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"note.txt\"\r\nContent-Type: text/plain\r\n\r\nhello from the browser\r\n--{boundary}--\r\n"
+    );
+    let stored = app
+        .post(&url)
+        .header("accept", "application/json")
+        .header("x-csrf-token", &page.token)
+        .header("content-type", &format!("multipart/form-data; boundary={boundary}"))
+        .body(multipart)
+        .await;
+
+    assert_eq!(stored.status(), 200, "the upload is accepted: {}", stored.text());
+    let paths: Value = serde_json::from_str(&stored.text()).expect("paths");
+    let path = paths["paths"][0].as_str().expect("a path").to_owned();
+    assert!(path.starts_with("livewire-file:"), "the answer names the temporary file: {path}");
+
+    // Naming that file back writes the component's field.
+    let finished = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "_finishUpload", "params": ["photo", [path], false, false], "metadata": {}}]),
+        ))
+        .await;
+
+    finished.assert_ok();
+    let body = finished.json();
+    let snapshot: Value =
+        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+
+    assert_eq!(snapshot["data"]["photo"], json!(path), "the field holds the temporary file");
+    assert!(
+        body["components"][0]["effects"]["html"]
+            .as_str()
+            .unwrap_or_default()
+            .contains(&path),
+        "the markup shows it"
+    );
+}

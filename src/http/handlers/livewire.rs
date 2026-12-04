@@ -9,6 +9,11 @@ pub async fn counter() -> View {
 }
 
 /// Renders the same component twice, which proves a `@script` block runs once per page.
+/// Renders a component that accepts one file.
+pub async fn upload() -> View {
+    view("livewire.upload-page", ())
+}
+
 /// Renders a component that holds a model by reference.
 pub async fn post_card() -> View {
     view("livewire.post-card-page", ())
