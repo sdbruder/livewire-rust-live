@@ -478,6 +478,49 @@ async fn every_render_carries_the_components_transition(app: Application) {
 }
 
 #[laravel::test]
+async fn a_script_block_runs_once_even_with_two_components_of_one_type(app: Application) {
+    let response = app.get("/livewire/counter-pair").await;
+    response.assert_ok();
+
+    let html = response.text();
+
+    // One `@script` block per component type and page: the second counter renders without it.
+    assert_eq!(
+        html.matches("__counterScripts = (window").count(),
+        1,
+        "the script block renders once per page"
+    );
+    assert_eq!(html.matches("wire:id=\"").count(), 2, "both components render");
+
+    let snapshot: Value = serde_json::from_str(&unescape(
+        &first_component(&html).expect("the first component"),
+    ))
+    .expect("valid JSON");
+    assert_eq!(snapshot["memo"]["scripts"], json!(["counter:script:0"]));
+}
+
+#[laravel::test]
+async fn a_component_module_is_served_from_its_encoded_url(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+    let prefix = page.update_uri.trim_end_matches("/update");
+
+    let script = app.get(format!("{prefix}/js/counter.js")).await;
+    script.assert_ok();
+    script.assert_header("content-type", "application/javascript; charset=utf-8");
+    assert!(script.text().contains("component.doubled"));
+
+    let style = app.get(format!("{prefix}/css/counter.css")).await;
+    style.assert_ok();
+    style.assert_header("content-type", "text/css; charset=utf-8");
+    assert!(style.text().contains("tabular-nums"));
+
+    // A component without a module, a name that would escape, and a wrong extension are all 404s.
+    app.get(format!("{prefix}/js/missing-component.js")).await.assert_status(404);
+    app.get(format!("{prefix}/js/..--etc--passwd.js")).await.assert_status(404);
+    app.get(format!("{prefix}/js/counter.css")).await.assert_status(404);
+}
+
+#[laravel::test]
 async fn the_update_endpoint_hides_itself_from_other_clients(app: Application) {
     let page = parse(&app.get("/livewire/counter").await.text());
 

@@ -7,3 +7,8 @@ use laravel::view::View;
 pub async fn counter() -> View {
     view("livewire.counter-page", ())
 }
+
+/// Renders the same component twice, which proves a `@script` block runs once per page.
+pub async fn counter_pair() -> View {
+    view("livewire.counter-pair", ())
+}

@@ -42,6 +42,12 @@
 
     <p class="muted" data-announced hidden>Announced!</p>
 
+    @script
+        <script>
+            window.__counterScripts = (window.__counterScripts || 0) + 1;
+        </script>
+    @endscript
+
     <div
         x-data="{ announced: null }"
         x-on:counter-announced.window="announced = $event.detail.count; document.querySelector('[data-announced]').hidden = false"
