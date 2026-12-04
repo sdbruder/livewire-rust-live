@@ -10,6 +10,11 @@ pub async fn deny(_counter: &mut Counter) -> Result<bool, String> {
     Ok(false)
 }
 
+/// A policy that fails, which is a server fault and not a refusal.
+pub async fn explode(_counter: &mut Counter) -> Result<bool, String> {
+    Err("the policy store is unreachable".to_owned())
+}
+
 /// A counter whose state crosses the wire, except for what it locks.
 #[derive(Default, LivewireComponent)]
 #[livewire(view = "livewire.counter")]
@@ -133,5 +138,11 @@ impl Counter {
     #[livewire(authorize(deny))]
     pub fn secret(&mut self) -> &'static str {
         "the answer is 42"
+    }
+
+    /// The action whose policy fails, which is the server's fault rather than a refusal.
+    #[livewire(authorize(explode))]
+    pub fn fragile(&mut self) -> &'static str {
+        "unreachable"
     }
 }

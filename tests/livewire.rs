@@ -713,3 +713,19 @@ async fn a_page_component_renders_the_whole_document(app: Application) {
     .expect("valid JSON");
     assert_eq!(snapshot["data"]["clicks"], json!(1), "the page is live");
 }
+
+#[laravel::test]
+async fn a_policy_that_fails_is_a_server_fault_not_a_refusal(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let failed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "fragile", "params": [], "metadata": {}}])))
+        .await;
+
+    // A production response keeps the message out of the body, as every 500 does; the status is
+    // what a caller acts on, and it is neither the 404 of a malformed payload nor the 403 of a
+    // refusal.
+    assert_eq!(failed.status(), 500, "a failed policy is a server fault");
+}
