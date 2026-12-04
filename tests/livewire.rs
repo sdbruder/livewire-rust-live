@@ -1,0 +1,313 @@
+//! The Livewire endpoints, exercised through the real middleware stack.
+
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+/// Reads the `counter` component's snapshot and the page's CSRF token out of its markup.
+struct Page {
+    update_uri: String,
+    token: String,
+    snapshot: String,
+}
+
+fn parse(html: &str) -> Page {
+    Page {
+        update_uri: attribute(html, "data-update-uri").expect("the page names the update endpoint"),
+        token: attribute(html, "content").filter(|_| html.contains("csrf-token")).unwrap_or_default(),
+        snapshot: unescape(
+            &first_component(html).expect("the page rendered the component"),
+        ),
+    }
+}
+
+fn first_component(html: &str) -> Option<String> {
+    let start = html.find("wire:snapshot=\"")? + "wire:snapshot=\"".len();
+    let rest = &html[start..];
+    let end = rest.find('"')?;
+
+    Some(rest[..end].to_owned())
+}
+
+fn attribute(html: &str, name: &str) -> Option<String> {
+    let needle = if name == "content" {
+        "csrf-token\" content=\"".to_owned()
+    } else {
+        format!("{name}=\"")
+    };
+    let start = html.find(&needle)? + needle.len();
+    let rest = &html[start..];
+    let end = rest.find('"')?;
+
+    Some(rest[..end].to_owned())
+}
+
+fn unescape(value: &str) -> String {
+    value
+        .replace("&quot;", "\"")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&#39;", "'")
+}
+
+/// The body of one update: the snapshot, its updates, and its calls.
+fn update(page: &Page, snapshot: &str, updates: Value, calls: Value) -> Value {
+    json!({
+        "_token": page.token,
+        "components": [{
+            "snapshot": snapshot,
+            "updates": updates,
+            "calls": calls,
+        }],
+    })
+}
+
+#[laravel::test]
+async fn the_counter_page_renders_its_snapshot_and_runtime(app: Application) {
+    let response = app.get("/livewire/counter").await;
+    let html = response.text();
+
+    response.assert_ok();
+
+    assert!(html.contains("wire:id=\""), "a component id");
+    assert!(html.contains("wire:name=\"counter\""), "the component name");
+    assert!(html.contains("wire:snapshot=\""), "a signed snapshot");
+    assert!(html.contains("data-count"), "the component's markup");
+    assert!(html.contains(">5<"), "the count the page passed");
+    // The layout asks for the runtime itself, so the response must not add it again.
+    assert_eq!(html.matches("livewire.min.js").count(), 1, "the runtime loads once");
+    assert!(html.contains("name=\"csrf-token\""), "the page carries the token");
+
+    let page = parse(&html);
+    assert!(page.update_uri.starts_with("/livewire-"), "the endpoint is application-specific");
+    assert!(!page.token.is_empty(), "the token is readable");
+    assert!(page.snapshot.contains("\"name\":\"counter\""), "the snapshot names the component");
+}
+
+#[laravel::test]
+async fn an_action_updates_the_state_and_returns_new_markup(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .await;
+
+    response.assert_ok();
+
+    let body = response.json();
+    let component = &body["components"][0];
+
+    assert_eq!(component["effects"]["html"].as_str().map(|html| html.contains(">6<")), Some(true));
+    let snapshot: Value = serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(snapshot["data"]["count"], json!(6));
+}
+
+#[laravel::test]
+async fn a_typed_parameter_reaches_its_action(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "add", "params": [10], "metadata": {}}])))
+        .await;
+
+    response.assert_ok();
+
+    let snapshot: Value =
+        serde_json::from_str(response.json()["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(snapshot["data"]["count"], json!(15));
+}
+
+#[laravel::test]
+async fn a_model_update_reaches_the_field_the_browser_sent(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({"step": 4}), json!([{"method": "$refresh", "params": [], "metadata": {}}])))
+        .await;
+
+    response.assert_ok();
+
+    let snapshot: Value =
+        serde_json::from_str(response.json()["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(snapshot["data"]["step"], json!(4));
+}
+
+#[laravel::test]
+async fn a_tampered_snapshot_is_rejected(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+    let mut snapshot: Value = serde_json::from_str(&page.snapshot).expect("valid JSON");
+    snapshot["data"]["count"] = json!(999);
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &snapshot.to_string(), json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .await;
+
+    // In debug mode the framework renders its detailed page, as upstream does; in production the
+    // answer is a bare 419.
+    response.assert_status(500);
+}
+
+#[laravel::test]
+async fn a_rolled_back_release_token_is_rejected(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+    let mut snapshot: Value = serde_json::from_str(&page.snapshot).expect("valid JSON");
+    snapshot["memo"]["release"] = json!("b-b-b");
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &snapshot.to_string(), json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .await;
+
+    response.assert_status(500);
+}
+
+#[laravel::test]
+async fn a_locked_property_cannot_be_updated(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({"id": "hacked"}), json!([{"method": "$refresh", "params": [], "metadata": {}}])))
+        .await;
+
+    response.assert_status(419);
+}
+
+#[laravel::test]
+async fn an_unknown_action_is_rejected(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "deleteEverything", "params": [], "metadata": {}}])))
+        .await;
+
+    // Debug mode renders the framework's page, as upstream's `MethodNotFoundException` does. The
+    // production answer is the bare `419`, which the next test proves.
+    response.assert_status(500).assert_see("deleteEverything");
+}
+
+#[laravel::test]
+async fn production_answers_a_bare_419_without_leaking_details() {
+    let app = app::testing::configure()
+        .with_envs([("APP_DEBUG", "false")])
+        .create();
+
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    for (snapshot, calls) in [
+        (page.snapshot.clone(), json!([{"method": "deleteEverything", "params": [], "metadata": {}}])),
+        (
+            {
+                let mut tampered: Value = serde_json::from_str(&page.snapshot).expect("valid JSON");
+                tampered["data"]["count"] = json!(999);
+                tampered.to_string()
+            },
+            json!([{"method": "increment", "params": [], "metadata": {}}]),
+        ),
+    ] {
+        let response = app
+            .post(&page.update_uri)
+            .header("x-livewire", "1")
+            .json(update(&page, &snapshot, json!({}), calls))
+            .await;
+
+        response.assert_status(419);
+        assert!(response.text().is_empty(), "a rejection leaks nothing");
+    }
+}
+
+#[laravel::test]
+async fn a_redirect_action_sends_no_markup(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "leave", "params": [], "metadata": {}}])))
+        .await;
+
+    response.assert_ok();
+
+    let component = &response.json()["components"][0];
+    assert_eq!(component["effects"]["redirect"], json!("/posts"));
+    assert!(component.get("snapshot").is_none(), "a redirect renders no component");
+}
+
+#[laravel::test]
+async fn a_dispatch_effect_reaches_the_browser(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "announce", "params": [], "metadata": {}}])))
+        .await;
+
+    let effects = &response.json()["components"][0]["effects"];
+    assert_eq!(effects["dispatches"][0]["name"], json!("counter-announced"));
+    assert_eq!(effects["dispatches"][0]["params"]["count"], json!(5));
+}
+
+#[laravel::test]
+async fn a_renderless_action_returns_no_markup(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "quietly", "params": [], "metadata": {}}])))
+        .await;
+
+    let component = &response.json()["components"][0];
+    assert_eq!(component["effects"]["skipRender"], json!(true));
+    assert!(component.get("snapshot").is_none());
+}
+
+#[laravel::test]
+async fn the_update_endpoint_hides_itself_from_other_clients(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    app.post(&page.update_uri)
+        .json(json!({"components": []}))
+        .await
+        .assert_status(404);
+
+    app.post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(json!({"components": []}))
+        .await
+        .assert_status(404);
+}
+
+#[laravel::test]
+async fn the_runtime_is_served_from_the_application_prefix(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+    let prefix = page.update_uri.trim_end_matches("/update");
+
+    let response = app.get(format!("{prefix}/livewire.min.js")).await;
+
+    response.assert_ok();
+    let body = response.text();
+    assert!(body.contains("Livewire"), "the bundle is the runtime");
+    response.assert_header("content-type", "application/javascript; charset=utf-8");
+
+    app.get(format!("{prefix}/missing.js")).await.assert_status(404);
+}
+
+#[laravel::test]
+async fn an_empty_post_list_does_not_break_the_component_route(app: Application) {
+    app.get("/livewire/counter").await.assert_ok();
+    app.get("/posts").await.assert_ok();
+}

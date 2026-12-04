@@ -1,5 +1,6 @@
 use laravel::foundation::ApplicationBuilder;
 use laravel::{Application, inertia, model};
+use livewire::LivewireServiceProvider;
 
 use crate::http::middleware::{HandleInertiaRequests, example_middleware};
 use crate::models::User;
@@ -7,6 +8,13 @@ use crate::routes;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
+        .with_providers(|providers| {
+            providers.add(LivewireServiceProvider::new(|components: &mut livewire::ComponentRegistry| {
+                components
+                    .register::<crate::livewire::counter::Counter>("counter")
+                    .expect("the counter component is registered once");
+            }));
+        })
         .with_migrations(laravel::db::migrations!("database/migrations"))
         .with_schema(laravel::db::schema!("database/schema"))
         .with_auth(|auth, _| {

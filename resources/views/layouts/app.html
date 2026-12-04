@@ -4,6 +4,8 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <title>{% block title %}Home{% endblock %} · {{ app_name }}</title>
+        <meta name="csrf-token" content="{{ csrf_token() }}">
+        {{ livewire_styles() }}
         <style>
             * { box-sizing: border-box; }
             body {
@@ -53,5 +55,6 @@
         <main>
             {% block content %}{% endblock %}
         </main>
+        {{ livewire_scripts() }}
     </body>
 </html>
