@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>{% block title %}Home{% endblock %} · {{ app_name }}</title>
+        <title>{% block title %}{{ title }}{% endblock %} · {{ app_name }}</title>
         <meta name="csrf-token" content="{{ csrf_token() }}">
         {{ livewire_styles() }}
         <style>
@@ -42,6 +42,18 @@
             .posts li + li { border-top: 1px solid #e2e8f0; }
             .posts a { display: block; padding: 0.9rem 0; color: #1d4ed8; text-decoration: none; }
             .posts a:hover { text-decoration: underline; }
+            .snippet {
+                margin: 0 0 1.25rem;
+                padding: 0.9rem 1rem;
+                background: #f8fafc;
+                border: 1px solid #e2e8f0;
+                border-radius: 8px;
+                overflow-x: auto;
+                font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+                font-size: 0.82rem;
+                line-height: 1.55;
+            }
+            .snippet code { font-family: inherit; }
         </style>
     </head>
     <body>
@@ -52,7 +64,7 @@
             </nav>
         </header>
         <main>
-            {% block content %}{% endblock %}
+            {% block content %}{{ content|safe }}{% endblock %}
         </main>
         {{ livewire_scripts() }}
     </body>

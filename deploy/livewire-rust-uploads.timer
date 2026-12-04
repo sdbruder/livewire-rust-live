@@ -1,0 +1,9 @@
+[Unit]
+Description=Prune livewire-rust temporary uploads every five minutes
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

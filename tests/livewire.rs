@@ -1653,3 +1653,54 @@ async fn the_upload_endpoint_is_throttled_as_configured(app: Application) {
     );
     assert_eq!(statuses.last().copied().map(|status| status.as_u16()), Some(429), "the sixty-first is throttled");
 }
+
+#[laravel::test]
+async fn a_preview_cannot_run_anything_and_is_not_sniffed(app: Application) {
+    let page = parse(&app.get("/livewire/upload").await.text());
+
+    let asked = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "_startUpload", "params": ["photo"], "metadata": {}}]),
+        ))
+        .await;
+    let body = asked.json();
+    let url = body["components"][0]["effects"]["dispatches"]
+        .as_array()
+        .expect("the answer dispatches the URL")
+        .iter()
+        .find(|event| event["name"] == "upload:generatedSignedUrl")
+        .and_then(|event| event["params"]["url"].as_str())
+        .expect("a signed URL")
+        .to_owned();
+
+    let boundary = "----livewirepreview";
+    let multipart = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"dot.png\"\r\nContent-Type: image/png\r\n\r\n\u{89}PNG\r\n--{boundary}--\r\n"
+    );
+    let stored = app
+        .post(&url)
+        .header("accept", "application/json")
+        .header("x-csrf-token", &page.token)
+        .header("content-type", &format!("multipart/form-data; boundary={boundary}"))
+        .body(multipart)
+        .await;
+    stored.assert_ok();
+    let path = stored.json()["paths"][0]
+        .as_str()
+        .expect("a path")
+        .trim_start_matches("livewire-file:")
+        .to_owned();
+
+    let preview_url = page.update_uri.replace("/update", &format!("/preview-file/{path}"));
+    let preview = app.get(&preview_url).await;
+
+    preview.assert_ok();
+    preview.assert_header("x-content-type-options", "nosniff");
+    preview.assert_header("content-security-policy", "default-src 'none'; sandbox");
+    preview.assert_header("content-disposition", &format!("inline; filename=\"{path}\""));
+}

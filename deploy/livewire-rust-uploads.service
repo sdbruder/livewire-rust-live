@@ -1,0 +1,9 @@
+# Deletes an abandoned temporary upload even when nobody loads the page.
+# The crate also trims the directory on every upload; this is the backstop.
+[Unit]
+Description=Prune livewire-rust temporary uploads
+
+[Service]
+Type=oneshot
+User=sergio
+ExecStart=/usr/bin/find /var/www/livewire-rust-example/storage/app/private/livewire-tmp -type f -mmin +20 -delete

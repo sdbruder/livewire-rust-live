@@ -1,8 +1,4 @@
-{% extends "layouts.app" %}
-
-{% block title %}Feature lab{% endblock %}
-
-{% block content %}
+<div data-lab-page>
     <h1>Feature lab</h1>
     <p class="muted">
         One page that mounts every capability of livewire·rust, in the order the guide lists them.
@@ -18,6 +14,8 @@
             <code>reset</code> an action with none. The snapshot carries the fields, not the type.
         </p>
         <livewire:counter :count="2" wire:key="lab-counter" />
+    
+        {{ code("rust", "01-counter.rs") }}
     </section>
 
     <section data-point="02">
@@ -29,6 +27,8 @@
             <code>preferences.name</code>.
         </p>
         <livewire:profile wire:key="lab-profile" />
+    
+        {{ code("rust", "02-profile.rs") }}
     </section>
 
     <section data-point="03">
@@ -39,6 +39,8 @@
             in the session and survives a reload, and the <code>id</code> is locked — the browser may
             read it and never write it.
         </p>
+    
+        {{ code("rust", "03-counter.rs") }}
     </section>
 
     <section data-point="04">
@@ -48,6 +50,8 @@
             counter's own view reveals the banner. <em>Celebrate</em> evaluates an <code>xjs</code>
             statement, and <code>window.__counterCelebrated</code> holds the count afterwards.
         </p>
+    
+        {{ code("rust", "04-counter.rs") }}
     </section>
 
     <section data-point="05">
@@ -57,6 +61,8 @@
             ahead of the batch, a renderless call, an awaited body, and an evaluated statement.
         </p>
         <livewire:lab-effects wire:key="lab-effects" />
+    
+        {{ code("rust", "05-lab.rs") }}
     </section>
 
     <section data-point="06">
@@ -67,6 +73,8 @@
             parent's markup, and it survives the child's own renders.
         </p>
         <livewire:nested-wrapper wire:key="lab-nested" />
+    
+        {{ code("html", "06-nested.livewire") }}
     </section>
 
     <section data-point="07">
@@ -76,6 +84,8 @@
             request it makes renders the component's own view.
         </p>
         <livewire:deferred wire:key="lab-deferred" />
+    
+        {{ code("rust", "07-deferred.rs") }}
     </section>
 
     <section data-point="08">
@@ -85,6 +95,8 @@
             <code>islandFragments</code> and the rest of the component's markup is left alone.
         </p>
         <livewire:ticker wire:key="lab-ticker" />
+    
+        {{ code("html", "08-ticker.livewire") }}
     </section>
 
     <section data-point="09">
@@ -94,6 +106,8 @@
             updates by the client.
         </p>
         <livewire:lab-teleport wire:key="lab-teleport" />
+    
+        {{ code("html", "09-lab-teleport.livewire") }}
     </section>
 
     <section data-point="10">
@@ -103,6 +117,8 @@
             pipeline fetches the row before the response renders. Press <em>Load the first post</em>.
         </p>
         <livewire:post-card wire:key="lab-post-card" />
+    
+        {{ code("rust", "10-post-card.rs") }}
     </section>
 
     <section data-point="11">
@@ -112,6 +128,8 @@
             page of its own because it needs the database before it renders:
             <a href="/livewire/post-list" data-link-posts>the paginated list</a>.
         </p>
+    
+        {{ code("rust", "11-post-list.rs") }}
     </section>
 
     <section data-point="12">
@@ -121,6 +139,8 @@
             field that carries only the file's name.
         </p>
         <livewire:upload wire:key="lab-upload" />
+    
+        {{ code("html", "12-upload.livewire") }}
     </section>
 
     <section data-point="13">
@@ -130,6 +150,8 @@
             client appends each one to its <code>wire:stream</code> target.
         </p>
         <livewire:streamer wire:key="lab-streamer" />
+    
+        {{ code("rust", "13-streamer.rs") }}
     </section>
 
     <section data-point="14">
@@ -142,6 +164,8 @@
             <livewire:counter :count="10" wire:key="lab-script-a" />
             <livewire:counter :count="20" wire:key="lab-script-b" />
         </div>
+    
+        {{ code("html", "14-lab-effects.livewire") }}
     </section>
 
     <section data-point="15">
@@ -159,5 +183,7 @@
             answers <code>403</code>; the lab keeps that off a button because the client answers a
             refusal with its own error dialog, and the tests assert the status instead.
         </p>
+    
+        {{ code("rust", "15-page-guard.rs") }}
     </section>
-{% endblock %}
+</div>

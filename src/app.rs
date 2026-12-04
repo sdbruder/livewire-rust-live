@@ -68,6 +68,8 @@ pub fn configure() -> ApplicationBuilder {
                         .register::<crate::livewire::lab::LabTeleport>("lab-teleport")
                         .expect("the teleport demo is registered once");
                     components.persistent(crate::livewire::guard::PausedUpdates);
+                    // `{{ code("rust", "01-counter.rs") }}` highlights a lab snippet.
+                    components.templates(crate::highlight::register);
                 },
             ));
         })

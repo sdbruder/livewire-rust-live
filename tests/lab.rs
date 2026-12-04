@@ -75,6 +75,16 @@ fn call(method: &str) -> Value {
 }
 
 #[laravel::test]
+async fn the_lab_shows_the_code_behind_each_section(app: Application) {
+    let html = app.get("/").await.text();
+
+    assert_eq!(html.matches("class=\"snippet\"").count(), 15, "one block per section");
+    assert!(html.contains("style=\"color:"), "the blocks are highlighted: no script ships for it");
+    assert!(html.contains("#[derive(Default, LivewireComponent)]"), "the first block is the struct");
+    assert!(!html.contains("<script>window.hljs"), "no highlighter script is included");
+}
+
+#[laravel::test]
 async fn the_lab_page_mounts_every_point(app: Application) {
     let html = app.get("/livewire/lab").await.text();
 
@@ -330,4 +340,33 @@ async fn the_nested_child_keeps_answering_on_later_bumps(app: Application) {
     assert!(parent_effects["slotFragments"].is_array(), "the slot travels as a fragment");
     let parent_html = parent_effects["html"].as_str().expect("the parent renders again");
     assert!(!parent_html.contains("data-child-step"), "the parent stubs the child: {parent_html}");
+}
+
+#[laravel::test]
+async fn a_page_component_answers_updates_with_its_fragment(app: Application) {
+    let html = app.get("/livewire/page-demo").await.text();
+    assert!(html.starts_with("<!DOCTYPE html>"), "the route answers a document");
+    assert!(html.contains("data-page-demo"), "the component's markup is inside it");
+
+    let (page, components) = lab(&html);
+    let demo = snapshot_of(&components, "page-demo");
+
+    let clicked = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &demo, call("click")))
+        .await;
+
+    clicked.assert_ok();
+    let body = clicked.json();
+    let markup = body["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("the update renders")
+        .to_owned();
+
+    // A document morphed onto the page's <html> destroys head and body; the update must be the
+    // fragment the layout wraps on the first request.
+    assert!(markup.starts_with("<div"), "the answer is a fragment: {}", &markup[..40.min(markup.len())]);
+    assert!(!markup.contains("<html"), "never a document");
+    assert!(markup.contains("data-clicks>1<"), "the state moved: {markup}");
 }
