@@ -1,6 +1,7 @@
 //! A form object: a struct of fields that crosses the wire as one plain object, and the component
 //! that owns it.
 
+use livewire::component::ComponentContext;
 use livewire::{LivewireComponent, component};
 
 /// The fields of a profile form. It is not a component: it never renders, and it crosses the wire
@@ -24,4 +25,9 @@ pub struct Profile {
 }
 
 #[component]
-impl Profile {}
+impl Profile {
+    /// Records a validation error for one field, which the browser reads from `$errors`.
+    pub fn reject(&mut self, context: &mut ComponentContext) {
+        context.add_error("preferences.name", "The name is taken.");
+    }
+}

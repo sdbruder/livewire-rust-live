@@ -594,3 +594,25 @@ async fn a_form_object_is_updated_through_its_paths(app: Application) {
     assert_eq!(snapshot["data"]["preferences"], json!({ "name": "Ada", "newsletter": true }));
     assert_eq!(component["effects"]["returns"], json!([]), "no calls, no return slots");
 }
+
+#[laravel::test]
+async fn an_unauthorized_action_is_refused_with_a_403(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let refused = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "secret", "params": [], "metadata": {}}])))
+        .await;
+
+    refused.assert_forbidden();
+
+    // The same page's allowed action still runs, so the refusal is the method's and not the page's.
+    let allowed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .await;
+
+    allowed.assert_ok();
+}

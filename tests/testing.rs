@@ -1,11 +1,12 @@
 //! The in-process harness: a component mounted, changed, and called without HTTP.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use laravel::testing::prelude::*;
 use livewire::ComponentRegistry;
 use livewire::component::Params;
 use livewire::error::LivewireError;
+use livewire::hooks::HookEvent;
 use livewire::testing::Testable;
 use serde_json::{Map, Value, json};
 
@@ -78,4 +79,71 @@ async fn the_harness_sees_a_rendered_block_despite_its_markers(app: Application)
     // The view wraps conditional text in markers; the assertion reads past them.
     test.assert_see("Count: <strong data-count>7");
     test.assert_dont_see("Count: <strong data-count>8");
+}
+
+#[laravel::test]
+async fn the_lifecycle_hooks_run_at_each_step(app: Application) {
+    let _app = &app;
+    let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+
+    let mut registry = ComponentRegistry::new(Default::default());
+    registry
+        .register::<app::livewire::counter::Counter>("counter")
+        .expect("the counter is registered once");
+
+    let recorder = Arc::clone(&seen);
+    registry.hook(move |event| {
+        let label = match event {
+            HookEvent::BeforeMount { name } => format!("before-mount {name}"),
+            HookEvent::Mount { name, id } => format!("mount {name} {id}"),
+            HookEvent::BeforeUpdate { .. } => "before-update".to_owned(),
+            HookEvent::Update { .. } => "update".to_owned(),
+            HookEvent::BeforeCall { method, .. } => format!("before-call {method}"),
+            HookEvent::Call { method, .. } => format!("call {method}"),
+        };
+
+        recorder.lock().expect("the recorder is not poisoned").push(label);
+    });
+
+    let mut test = Testable::mount(Arc::new(registry), "counter", Params::default()).expect("mounts");
+    test.set("count", json!(2)).await.expect("sets the count");
+    test.call("increment", Params::default()).await.expect("increments");
+
+    let id = test.snapshot().id().expect("an id").to_owned();
+    let seen = seen.lock().expect("the recorder is not poisoned").clone();
+
+    assert_eq!(
+        seen,
+        [
+            "before-mount counter".to_owned(),
+            format!("mount counter {id}"),
+            "before-update".to_owned(),
+            "update".to_owned(),
+            "before-update".to_owned(),
+            "before-call increment".to_owned(),
+            "call increment".to_owned(),
+            "update".to_owned(),
+        ],
+        "one event pair per step, in order"
+    );
+}
+
+#[laravel::test]
+async fn an_error_reaches_the_browser_through_the_memo(app: Application) {
+    let _app = &app;
+    let mut registry = ComponentRegistry::new(Default::default());
+    registry
+        .register::<app::livewire::profile::Profile>("profile")
+        .expect("the profile is registered once");
+    let mut test = Testable::mount(Arc::new(registry), "profile", Params::default()).expect("mounts");
+
+    assert_eq!(test.snapshot().memo_value("errors"), None, "a fresh component has no errors");
+
+    test.call("reject", Params::default()).await.expect("the action runs");
+
+    assert_eq!(
+        test.snapshot().memo_value("errors").cloned(),
+        Some(json!({ "preferences.name": "The name is taken." })),
+        "the $errors bag reads the memo"
+    );
 }

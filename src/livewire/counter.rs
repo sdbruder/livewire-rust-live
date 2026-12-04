@@ -5,6 +5,11 @@ use livewire::component::ComponentContext;
 use livewire::{LivewireComponent, component};
 use serde_json::json;
 
+/// The policy that refuses [`Counter::secret`], and allows nothing else it is not asked about.
+pub async fn deny(_counter: &mut Counter) -> Result<bool, std::convert::Infallible> {
+    Ok(false)
+}
+
 /// A counter whose state crosses the wire, except for what it locks.
 #[derive(Default, LivewireComponent)]
 #[livewire(view = "livewire.counter")]
@@ -123,4 +128,10 @@ impl Counter {
     /// Answers without new markup, for a caller that only wants the effect.
     #[livewire(renderless)]
     pub fn quietly(&mut self) {}
+
+    /// The action a policy refuses, which proves the authorization path.
+    #[livewire(authorize(deny))]
+    pub fn secret(&mut self) -> &'static str {
+        "the answer is 42"
+    }
 }
