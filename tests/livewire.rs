@@ -1073,6 +1073,13 @@ async fn a_failed_rule_renders_with_its_message_in_the_snapshot(app: Application
         .expect("the memo carries the errors");
 
     assert!(errors.contains_key("label"), "the failing field is named: {errors:?}");
+    // The client's `$errors.first(field)` reads `messages[0]`, so the message is a list.
+    assert!(
+        errors["label"]
+            .as_array()
+            .is_some_and(|messages| messages.first().is_some_and(|message| message.is_string())),
+        "the field maps to a list of messages: {errors:?}"
+    );
     assert_eq!(
         component["effects"]["returns"],
         json!([null]),
@@ -1616,4 +1623,24 @@ async fn a_page_a_post_renders_records_its_route_context(app: Application) {
         .await;
 
     assert_eq!(refused.status(), 404, "a POST-rendered page is guarded too");
+}
+
+#[laravel::test]
+async fn the_upload_endpoint_is_throttled_as_configured(app: Application) {
+    let page = parse(&app.get("/livewire/upload").await.text());
+    let unsigned = page.update_uri.replace("/update", "/upload-file");
+
+    // The configured throttle is 60 attempts in 60 seconds, and the answer to a throttled attempt
+    // comes before the handler reads anything.
+    let mut statuses = Vec::new();
+    for _ in 0..61 {
+        statuses.push(app.post(&unsigned).header("accept", "application/json").await.status());
+    }
+
+    assert_eq!(
+        statuses.iter().filter(|status| status.as_u16() == 401).count(),
+        60,
+        "the first sixty reach the endpoint"
+    );
+    assert_eq!(statuses.last().copied().map(|status| status.as_u16()), Some(429), "the sixty-first is throttled");
 }

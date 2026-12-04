@@ -151,7 +151,7 @@ async fn an_error_reaches_the_browser_through_the_memo(app: Application) {
 
     assert_eq!(
         test.snapshot().memo_value("errors").cloned(),
-        Some(json!({ "preferences.name": "The name is taken." })),
-        "the $errors bag reads the memo"
+        Some(json!({ "preferences.name": ["The name is taken."] })),
+        "the $errors bag reads the memo, as a list the client indexes"
     );
 }
