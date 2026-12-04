@@ -8,6 +8,20 @@ use crate::routes;
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
+        // An upload the browser never finished is nobody's after its signed URL expires, so the
+        // temporary directory is pruned daily.
+        .with_schedule(|schedule, _| {
+            schedule
+                .call(|| async {
+                    let _ = livewire::uploads::prune(
+                        std::path::Path::new("storage/app/private/livewire-tmp"),
+                        std::time::Duration::from_secs(24 * 60 * 60),
+                    )
+                    .await;
+                })
+                .name("livewire:prune-uploads")
+                .daily();
+        })
         .with_providers(|providers| {
             providers.add(LivewireServiceProvider::new(
                 |components: &mut livewire::ComponentRegistry| {
