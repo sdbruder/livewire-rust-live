@@ -616,3 +616,36 @@ async fn an_unauthorized_action_is_refused_with_a_403(app: Application) {
 
     allowed.assert_ok();
 }
+
+#[laravel::test]
+async fn a_lazy_component_renders_a_placeholder_then_its_view(app: Application) {
+    let html = app.get("/livewire/deferred").await.text();
+    let page = parse(&html);
+
+    assert!(
+        html.contains(r#"wire:init="__lazyLoad""#),
+        "the placeholder asks the browser to load the component"
+    );
+    assert!(!html.contains("data-title"), "the first render leaves the view out");
+
+    let snapshot: Value = serde_json::from_str(&unescape(&page.snapshot)).expect("valid JSON");
+    assert_eq!(snapshot["memo"]["lazyLoaded"], json!(false), "the component is not loaded yet");
+
+    let loaded = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "$refresh", "params": [], "metadata": {}}])))
+        .await;
+
+    loaded.assert_ok();
+
+    let body = loaded.json();
+    let component = &body["components"][0];
+    let html = component["effects"]["html"].as_str().unwrap_or_default();
+    assert!(html.contains("data-title"), "the load renders the view: {html}");
+    assert!(html.contains("Late"), "with the page's prop: {html}");
+
+    let snapshot: Value =
+        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(snapshot["memo"]["lazyLoaded"], json!(true), "the component is loaded now");
+}

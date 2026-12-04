@@ -9,6 +9,11 @@ pub async fn counter() -> View {
 }
 
 /// Renders the same component twice, which proves a `@script` block runs once per page.
+/// Renders a lazy component, whose first render is its placeholder.
+pub async fn deferred() -> View {
+    view("livewire.deferred-page", ())
+}
+
 /// Renders a component whose state is a form object.
 pub async fn profile() -> View {
     view("livewire.profile-page", ())
