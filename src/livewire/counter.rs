@@ -23,7 +23,8 @@ pub struct Counter {
     pub count: i32,
     /// The amount each button press adds or removes, which `wire:model` binds.
     pub step: i32,
-    /// A label the browser may edit.
+    /// A label the browser may edit, which the component validates.
+    #[livewire(validate(required, max_length(10)))]
     pub label: String,
     /// The search term the page's query string carries, which the browser may also edit.
     #[livewire(url(as = "q", use = "replace"))]
@@ -126,6 +127,12 @@ impl Counter {
     /// Answers without new markup, for a caller that only wants the effect.
     #[livewire(renderless)]
     pub fn quietly(&mut self) {}
+
+    /// Validates every field against the rules it declares, recording the messages the browser
+    /// reads from `$errors`.
+    pub async fn save(&mut self, context: &mut ComponentContext) {
+        context.validate(self).await.ok();
+    }
 
     /// The action a policy refuses, which proves the authorization path.
     #[livewire(authorize(deny))]

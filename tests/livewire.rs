@@ -62,6 +62,21 @@ fn update(page: &Page, snapshot: &str, updates: Value, calls: Value) -> Value {
     })
 }
 
+/// Posts one batch whose only call is `save`, which is the validation action.
+macro_rules! save {
+    ($app:expr, $page:expr, $snapshot:expr, $updates:expr) => {
+        $app.post(&$page.update_uri)
+            .header("x-livewire", "1")
+            .json(update(
+                &$page,
+                $snapshot,
+                $updates,
+                json!([{"method": "save", "params": [], "metadata": {}}]),
+            ))
+            .await
+    };
+}
+
 #[laravel::test]
 async fn the_counter_page_renders_its_snapshot_and_runtime(app: Application) {
     let response = app.get("/livewire/counter").await;
@@ -1038,5 +1053,63 @@ async fn an_unchanged_reactive_child_skips_its_render(app: Application) {
     assert!(
         child_html.contains("<em data-slot-content>"),
         "the slot still renders on a later render: {child_html}"
+    );
+}
+
+#[laravel::test]
+async fn a_failed_rule_renders_with_its_message_in_the_snapshot(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    // An empty label fails `required`, and the answer is still a 200 with new markup.
+    let rejected = save!(app, page, &page.snapshot, json!({ "label": "" }));
+    rejected.assert_ok();
+
+    let body = rejected.json();
+    let component = &body["components"][0];
+    let snapshot: Value =
+        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    let errors = snapshot["memo"]["errors"]
+        .as_object()
+        .expect("the memo carries the errors");
+
+    assert!(errors.contains_key("label"), "the failing field is named: {errors:?}");
+    assert_eq!(
+        component["effects"]["returns"],
+        json!([null]),
+        "the call occupies its slot"
+    );
+    assert!(component["effects"]["html"].is_string(), "the component still renders");
+
+    // A label past `max_length(10)` fails too.
+    let too_long = save!(
+        app,
+        page,
+        component["snapshot"].as_str().expect("a snapshot"),
+        json!({ "label": "0123456789abc" })
+    );
+    too_long.assert_ok();
+    let body = too_long.json();
+    let snapshot: Value =
+        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert!(
+        snapshot["memo"]["errors"].get("label").is_some(),
+        "the long label is rejected: {}",
+        snapshot["memo"]["errors"]
+    );
+
+    // A label the rules accept clears the bag.
+    let accepted = save!(
+        app,
+        page,
+        body["components"][0]["snapshot"].as_str().expect("a snapshot"),
+        json!({ "label": "ok" })
+    );
+    accepted.assert_ok();
+    let body = accepted.json();
+    let snapshot: Value =
+        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert!(
+        snapshot["memo"].get("errors").is_none(),
+        "no errors once the field passes: {snapshot}"
     );
 }
