@@ -756,9 +756,10 @@ async fn an_unchanged_reactive_child_skips_its_render(app: Application) {
 
     // The parent's slot renders as elements, and is not component state.
     let slot_at = html.find("data-slot>").expect("the child renders its slot");
-    let slot = &html[slot_at..(slot_at + 60).min(html.len())];
+    let slot = &html[slot_at..(slot_at + 200).min(html.len())];
     assert!(slot.contains("<em data-slot-content>"), "the slot's markup renders: {slot}");
     assert!(!slot.contains("&lt;em"), "the slot is not escaped: {slot}");
+    assert!(slot.contains("FRAGMENT:type=slot"), "the slot is a fragment of the child: {slot}");
 
     let wrapper: Value = serde_json::from_str(&all[0]).expect("the wrapper's snapshot");
     let child: Value = serde_json::from_str(&all[1]).expect("the child's snapshot");
@@ -766,6 +767,10 @@ async fn an_unchanged_reactive_child_skips_its_render(app: Application) {
     assert_eq!(child["memo"]["name"], "nested-child");
     assert_eq!(child["memo"]["props"], json!(["step"]), "the child names the prop it is driven by");
     assert!(child["data"].get("slot").is_none(), "a slot is not component state: {child}");
+
+    let child_id = child["memo"]["id"].as_str().expect("the child's id");
+    let marker = format!("FRAGMENT:type=slot|name=slot|token=slot|id={child_id}");
+    assert!(html.contains(&marker), "the child marks its slot as its own fragment: {marker}");
     let child_id = child["memo"]["id"].as_str().expect("an id").to_owned();
 
     let commit = || json!([{"method": "$commit", "params": [], "metadata": {}}]);
@@ -787,6 +792,16 @@ async fn an_unchanged_reactive_child_skips_its_render(app: Application) {
     let body = quiet.json();
     let components = body["components"].as_array().expect("one answer per component");
     assert_eq!(components[0].get("skip"), None, "the wrapper renders");
+
+    // The wrapper stubbed the child, so it hands back the slot as a fragment for the browser to
+    // morph inside the child's element.
+    let fragments = components[0]["effects"]["slotFragments"]
+        .as_array()
+        .expect("the wrapper sends the slot it stubbed");
+    assert_eq!(fragments.len(), 1, "one slot, one fragment");
+    let fragment = fragments[0].as_str().expect("fragment html");
+    assert!(fragment.contains(&format!("id={child_id}")), "the fragment names the child: {fragment}");
+    assert!(fragment.contains("<em data-slot-content>"), "the fragment holds the slot: {fragment}");
     assert_eq!(components[1]["skip"], json!(true), "the child is skipped");
     assert_eq!(components[1]["id"], json!(child_id), "the answer names the child");
 
