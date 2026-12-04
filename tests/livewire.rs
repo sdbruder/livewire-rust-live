@@ -1594,3 +1594,26 @@ async fn a_guard_runs_on_the_updates_of_the_page_it_was_registered_for(app: Appl
 
     other.assert_ok();
 }
+
+#[laravel::test]
+async fn a_page_a_post_renders_records_its_route_context(app: Application) {
+    let page = parse(&app.post("/livewire/counter").await.text());
+    let snapshot: Value = serde_json::from_str(&unescape(&page.snapshot)).expect("valid JSON");
+
+    assert_eq!(snapshot["memo"]["method"], "POST", "the page's method is what rendered it");
+    assert_eq!(snapshot["memo"]["path"], "/livewire/counter");
+
+    let refused = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .header("origin", "https://elsewhere.test")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "increment", "params": [], "metadata": {}}]),
+        ))
+        .await;
+
+    assert_eq!(refused.status(), 404, "a POST-rendered page is guarded too");
+}
