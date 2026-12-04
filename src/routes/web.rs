@@ -1,11 +1,10 @@
 use laravel::prelude::*;
 
-use crate::http::handlers::{home, livewire, page, posts};
+use crate::http::handlers::{livewire, page};
 
 pub fn routes(route: &mut Router) {
-    route.get("/", home::show);
-    route.get("/posts", posts::index);
-    route.get("/posts/{post}", posts::show);
+    // The feature lab is the application: one page over every capability.
+    route.get("/", page::lab);
     route.get("/livewire/counter", livewire::counter);
     // A form submission that failed validation re-renders the same page, so the route answers POST too.
     route.post("/livewire/counter", livewire::counter);
@@ -18,6 +17,7 @@ pub fn routes(route: &mut Router) {
     route.get("/livewire/post-card", livewire::post_card);
     route.get("/livewire/upload", livewire::upload);
     route.get("/livewire/streamer", livewire::streamer);
+    // The published links still name the old path.
     route.get("/livewire/lab", page::lab);
     route.get("/livewire/page-demo", page::page_demo);
 

@@ -1,19 +1,21 @@
 # Laravel for Rust example
 
-A minimal Laravel for Rust application with three server-rendered pages. It is the
-Rust half of a side-by-side comparison with a PHP Laravel application.
+The integration host for **livewire·rust**: one page that mounts every capability of the crate, and
+the tests behind it.
 
-## The three pages
+## The feature lab
 
-| Page | Path | What it shows |
-| --- | --- | --- |
-| Static | `/` | Renders a Jinja view. No database access. |
-| Single table | `/posts` | `Post::query().order_by(Post::id.desc()).get()` |
-| Related table | `/posts/{post}` | `Post::query().with(Post::user).find_or_fail(id)` |
+`/` is a page component with fifteen numbered sections: typed state and actions, validation, URL and
+session state, events, effects (JSON, async, renderless, awaited, `xjs`), nesting with reactive props
+and slots, lazy loading, islands, teleport and persist, model references, pagination, uploads,
+streaming, and pages with guards. Each section names the mechanism it proves.
 
-The schema is two tables: `users` and `posts` (`posts.user_id` references `users.id`).
-The `Post` model declares `#[belongs_to] user: BelongsTo<User>`, and `User` declares
-`#[has_many] posts: HasMany<Post>`.
+A deployed copy runs at <https://livewire-rust-example.bruder.com.br/>; `deploy/` holds the unit, the
+vhost, and the runbook.
+
+The schema is two tables: `users` and `posts` (`posts.user_id` references `users.id`). The `Post`
+model declares `#[belongs_to] user: BelongsTo<User>`, and `User` declares
+`#[has_many] posts: HasMany<Post>`; the lab's model and pagination sections read those rows.
 
 ## Requirements
 

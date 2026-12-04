@@ -28,8 +28,7 @@
         <button type="button" wire:click="celebrate" data-celebrate>Celebrate</button>
         <button type="button" wire:click="quietly" data-quietly>Quietly</button>
         <button type="button" wire:click="save" data-save>Save the label</button>
-        <button type="button" wire:click="secret" data-secret>The secret</button>
-        <a href="/posts" wire:click.prevent="leave" data-leave>Leave</a>
+        <a href="/" wire:click.prevent="leave" data-leave>Leave</a>
     </p>
 
     <p class="muted">

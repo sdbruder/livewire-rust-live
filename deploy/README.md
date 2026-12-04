@@ -1,7 +1,7 @@
 # Deploying the feature lab
 
-The lab runs at <https://livewire-rust-example.bruder.com.br/livewire/lab> on `hermes` (Ubuntu
-24.04, aarch64): one static Rust binary behind nginx, with the wildcard certificate that host
+The lab runs at <https://livewire-rust-example.bruder.com.br/> on `host.bruder.com.br`
+(ssh alias `host.bruder.com.br`, user `sergio`; Ubuntu 24.04, aarch64): one static Rust binary behind nginx, with the wildcard certificate that host
 already holds for `*.bruder.com.br`.
 
 ## Build
@@ -28,12 +28,12 @@ A musl build has no glibc to match; `cargo zigbuild` supplies the linker.
 ## Install
 
 ```sh
-ssh hermes
+ssh host.bruder.com.br
 mkdir -p ~/livewire-rust-example/{bin,storage/app/private/livewire-tmp}
 # from the client:
-rsync -a target/aarch64-unknown-linux-musl/release/laravel-rust hermes:livewire-rust-example/bin/app
-rsync -a resources/views hermes:livewire-rust-example/resources/
-rsync -a database/{migrations,schema,seeders} hermes:livewire-rust-example/database/
+rsync -a target/aarch64-unknown-linux-musl/release/laravel-rust host.bruder.com.br:livewire-rust-example/bin/app
+rsync -a resources/views host.bruder.com.br:livewire-rust-example/resources/
+rsync -a database/{migrations,schema,seeders} host.bruder.com.br:livewire-rust-example/database/
 
 # on the host: create .env (below), then
 ./bin/app migrate:fresh --force && ./bin/app db:seed --force
@@ -72,7 +72,7 @@ SERVER_PORT=8191
 ## Verify
 
 ```sh
-curl -sS -o /dev/null -w '%{http_code}\n' https://livewire-rust-example.bruder.com.br/livewire/lab
+curl -sS -o /dev/null -w '%{http_code}\n' https://livewire-rust-example.bruder.com.br/
 curl -sS -o /dev/null -w '%{http_code} -> %{redirect_url}\n' http://livewire-rust-example.bruder.com.br/
 ```
 

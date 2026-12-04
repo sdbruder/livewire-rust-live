@@ -121,7 +121,7 @@ impl Counter {
 
     /// Leaves the page, which the browser follows without rendering the component again.
     pub fn leave(&mut self, context: &mut ComponentContext) {
-        context.add_effect("redirect", json!("/posts"));
+        context.add_effect("redirect", json!("/"));
     }
 
     /// Answers without new markup, for a caller that only wants the effect.

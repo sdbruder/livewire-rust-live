@@ -152,7 +152,12 @@
             <a href="/livewire/streamer" data-link-guard>guarded page</a> whose registered
             <code>PersistentMiddleware</code> refuses updates when the request carries
             <code>x-paused</code>. In the counter, <em>Export</em> answers with a download and
-            <em>Leave</em> with a redirect, and <em>the secret</em> is refused by a policy.
+            <em>Leave</em> with a redirect.
+        </p>
+        <p class="muted">
+            Authorization is a policy on the action, <code>#[livewire(authorize(..))]</code>, which
+            answers <code>403</code>; the lab keeps that off a button because the client answers a
+            refusal with its own error dialog, and the tests assert the status instead.
         </p>
     </section>
 {% endblock %}

@@ -258,3 +258,76 @@ async fn the_guarded_page_refuses_an_update_carrying_the_header(app: Application
 
     assert_eq!(paused.status(), 503, "the registered guard answers");
 }
+
+/// Every snapshot in a piece of markup, by name.
+fn snapshots_in(html: &str) -> Vec<(String, Value)> {
+    let mut found = Vec::new();
+    let mut rest = html;
+
+    while let Some(start) = rest.find("wire:snapshot=\"") {
+        rest = &rest[start + "wire:snapshot=\"".len()..];
+        let end = rest.find('"').expect("the attribute ends");
+        let snapshot: Value = serde_json::from_str(&unescape(&rest[..end])).expect("a snapshot is JSON");
+        let name = snapshot["memo"]["name"].as_str().unwrap_or_default().to_owned();
+        found.push((name, snapshot));
+        rest = &rest[end..];
+    }
+
+    found
+}
+
+#[laravel::test]
+async fn the_nested_child_keeps_answering_on_later_bumps(app: Application) {
+    let html = app.get("/").await.text();
+    let (page, components) = lab(&html);
+    let wrapper = snapshot_of(&components, "nested-wrapper");
+    let child = snapshot_of(&components, "nested-child");
+
+    // The client sends the quiet child beside the parent that acts.
+    let first = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(json!({
+            "_token": page.token,
+            "components": [
+                {"snapshot": child.to_string(), "updates": {}, "calls": []},
+                {"snapshot": wrapper.to_string(), "updates": {}, "calls": call("bump")},
+            ],
+        }))
+        .await;
+    first.assert_ok();
+
+    let body = first.json();
+    // The batch answered the child first: it renders with the prop the parent had.
+    let child_after: Value =
+        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("the child's snapshot"))
+            .expect("valid JSON");
+    let parent_after: Value =
+        serde_json::from_str(body["components"][1]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+
+    let second = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(json!({
+            "_token": page.token,
+            "components": [
+                {"snapshot": child_after.to_string(), "updates": {}, "calls": []},
+                {"snapshot": parent_after.to_string(), "updates": {}, "calls": call("bump")},
+            ],
+        }))
+        .await;
+
+    second.assert_ok();
+    let body = second.json();
+
+    // The child keeps its slot, which it renders in its own answer...
+    let child_html = body["components"][0]["effects"]["html"].as_str().expect("the child renders");
+    assert!(child_html.contains("data-child-step"), "the child still renders: {child_html}");
+    assert!(child_html.contains("from the parent"), "and keeps the slot content: {child_html}");
+
+    // ...and the parent's answer stubs the child and sends its slot as a fragment.
+    let parent_effects = &body["components"][1]["effects"];
+    assert!(parent_effects["slotFragments"].is_array(), "the slot travels as a fragment");
+    let parent_html = parent_effects["html"].as_str().expect("the parent renders again");
+    assert!(!parent_html.contains("data-child-step"), "the parent stubs the child: {parent_html}");
+}

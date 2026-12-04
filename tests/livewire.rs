@@ -315,7 +315,7 @@ async fn a_redirect_action_sends_no_markup(app: Application) {
     response.assert_ok();
 
     let component = &response.json()["components"][0];
-    assert_eq!(component["effects"]["redirect"], json!("/posts"));
+    assert_eq!(component["effects"]["redirect"], json!("/"));
     assert!(component["effects"].get("html").is_none(), "a redirect renders no markup");
     assert!(component.get("snapshot").is_some(), "the browser keeps the signed state");
 }
@@ -692,9 +692,13 @@ async fn the_runtime_is_served_from_the_application_prefix(app: Application) {
 }
 
 #[laravel::test]
-async fn an_empty_post_list_does_not_break_the_component_route(app: Application) {
-    app.get("/livewire/counter").await.assert_ok();
-    app.get("/posts").await.assert_ok();
+async fn the_lab_is_the_home_page(app: Application) {
+    let home = app.get("/").await;
+    home.assert_ok();
+    home.assert_see("Feature lab");
+
+    // The published links name the old path, which still answers with the same page.
+    app.get("/livewire/lab").await.assert_ok().assert_see("Feature lab");
 }
 
 #[laravel::test]

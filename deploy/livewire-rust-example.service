@@ -6,11 +6,11 @@ Wants=network-online.target
 After=network-online.target
 
 [Service]
-User=hermes
-Group=hermes
-WorkingDirectory=/home/hermes/livewire-rust-example
-EnvironmentFile=/home/hermes/livewire-rust-example/.env
-ExecStart=/home/hermes/livewire-rust-example/bin/app
+User=sergio
+Group=sergio
+WorkingDirectory=/home/sergio/livewire-rust-example
+EnvironmentFile=/home/sergio/livewire-rust-example/.env
+ExecStart=/home/sergio/livewire-rust-example/bin/app
 Restart=always
 RestartSec=5
 NoNewPrivileges=yes
