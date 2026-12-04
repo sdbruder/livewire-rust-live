@@ -649,3 +649,40 @@ async fn a_lazy_component_renders_a_placeholder_then_its_view(app: Application) 
         serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
     assert_eq!(snapshot["memo"]["lazyLoaded"], json!(true), "the component is loaded now");
 }
+
+#[laravel::test]
+async fn an_island_answer_carries_its_fragment_and_not_the_markup(app: Application) {
+    let html = app.get("/livewire/ticker").await.text();
+    let page = parse(&html);
+
+    assert!(html.contains("FRAGMENT:type=island|name=log"), "the block is an island");
+    assert!(html.contains("<p data-count>0</p>") || html.contains("data-count>0"), "it starts at zero");
+
+    let loaded = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{
+                "method": "tick",
+                "params": [],
+                "metadata": {"island": {"name": "log", "mode": "morph"}},
+            }]),
+        ))
+        .await;
+
+    loaded.assert_ok();
+
+    let body = loaded.json();
+    let effects = &body["components"][0]["effects"];
+
+    assert!(effects.get("html").is_none(), "the whole component is not sent: {effects}");
+    let fragments = effects["islandFragments"].as_array().expect("island fragments");
+    assert_eq!(fragments.len(), 1, "one fragment per island the call came from");
+    let fragment = fragments[0].as_str().expect("fragment html");
+    assert!(fragment.contains("name=log"), "the fragment names its island: {fragment}");
+    assert!(fragment.contains("data-count>1"), "the fragment holds the new state: {fragment}");
+    assert!(!fragment.contains("data-tick"), "the button is outside the island: {fragment}");
+}

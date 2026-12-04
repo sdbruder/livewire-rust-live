@@ -1,0 +1,9 @@
+<div class="card">
+    <h2>Ticker</h2>
+
+    @island(name: 'log')
+        <p data-count>{{ count }}</p>
+    @endisland
+
+    <button type="button" wire:click="tick" data-tick>Tick</button>
+</div>

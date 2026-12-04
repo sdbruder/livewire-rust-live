@@ -3,3 +3,4 @@
 pub mod counter;
 pub mod deferred;
 pub mod profile;
+pub mod ticker;

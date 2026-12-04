@@ -10,6 +10,7 @@ pub fn routes(route: &mut Router) {
     route.get("/livewire/counter-pair", livewire::counter_pair);
     route.get("/livewire/profile", livewire::profile);
     route.get("/livewire/deferred", livewire::deferred);
+    route.get("/livewire/ticker", livewire::ticker);
 
     route.fallback(async || laravel::abort(404));
 }

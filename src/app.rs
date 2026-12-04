@@ -19,6 +19,9 @@ pub fn configure() -> ApplicationBuilder {
                 components
                     .register::<crate::livewire::deferred::Deferred>("deferred")
                     .expect("the deferred component is registered once");
+                components
+                    .register::<crate::livewire::ticker::Ticker>("ticker")
+                    .expect("the ticker component is registered once");
             }));
         })
         .with_migrations(laravel::db::migrations!("database/migrations"))
