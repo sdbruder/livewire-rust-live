@@ -9,6 +9,11 @@ pub async fn counter() -> View {
 }
 
 /// Renders the same component twice, which proves a `@script` block runs once per page.
+/// Renders a parent that passes a reactive prop to a child.
+pub async fn nested() -> View {
+    view("livewire.nested-page", ())
+}
+
 /// Renders a component whose block is an island.
 pub async fn ticker() -> View {
     view("livewire.ticker-page", ())

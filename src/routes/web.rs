@@ -11,6 +11,7 @@ pub fn routes(route: &mut Router) {
     route.get("/livewire/profile", livewire::profile);
     route.get("/livewire/deferred", livewire::deferred);
     route.get("/livewire/ticker", livewire::ticker);
+    route.get("/livewire/nested", livewire::nested);
     route.get("/livewire/page-demo", page::page_demo);
 
     route.fallback(async || laravel::abort(404));

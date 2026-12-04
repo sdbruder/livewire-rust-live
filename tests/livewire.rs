@@ -729,3 +729,86 @@ async fn a_policy_that_fails_is_a_server_fault_not_a_refusal(app: Application) {
     // refusal.
     assert_eq!(failed.status(), 500, "a failed policy is a server fault");
 }
+
+/// Every component's snapshot on a page, in render order.
+fn snapshots(html: &str) -> Vec<String> {
+    let needle = "wire:snapshot=\"";
+    let mut found = Vec::new();
+    let mut rest = html;
+
+    while let Some(at) = rest.find(needle) {
+        let value = &rest[at + needle.len()..];
+        let end = value.find('"').expect("the attribute closes");
+        found.push(unescape(&value[..end]));
+        rest = &value[end..];
+    }
+
+    found
+}
+
+#[laravel::test]
+async fn an_unchanged_reactive_child_skips_its_render(app: Application) {
+    let html = app.get("/livewire/nested").await.text();
+    let page = parse(&html);
+    let all = snapshots(&html);
+
+    assert_eq!(all.len(), 2, "the wrapper and its child");
+
+    let wrapper: Value = serde_json::from_str(&all[0]).expect("the wrapper's snapshot");
+    let child: Value = serde_json::from_str(&all[1]).expect("the child's snapshot");
+    assert_eq!(wrapper["memo"]["name"], "nested-wrapper");
+    assert_eq!(child["memo"]["name"], "nested-child");
+    assert_eq!(child["memo"]["props"], json!(["step"]), "the child names the prop it is driven by");
+    let child_id = child["memo"]["id"].as_str().expect("an id").to_owned();
+
+    let commit = || json!([{"method": "$commit", "params": [], "metadata": {}}]);
+
+    // Nothing moved: the child has no reason to render.
+    let quiet = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(json!({
+            "_token": page.token,
+            "components": [
+                {"snapshot": all[0], "updates": {}, "calls": commit()},
+                {"snapshot": all[1], "updates": {}, "calls": commit()},
+            ],
+        }))
+        .await;
+
+    quiet.assert_ok();
+    let body = quiet.json();
+    let components = body["components"].as_array().expect("one answer per component");
+    assert_eq!(components[0].get("skip"), None, "the wrapper renders");
+    assert_eq!(components[1]["skip"], json!(true), "the child is skipped");
+    assert_eq!(components[1]["id"], json!(child_id), "the answer names the child");
+
+    // The parent moves the prop: the child must render, with the parent's value.
+    let moved = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(json!({
+            "_token": page.token,
+            "components": [
+                {"snapshot": all[0], "updates": {}, "calls": [{"method": "bump", "params": [], "metadata": {}}]},
+                {"snapshot": all[1], "updates": {}, "calls": commit()},
+            ],
+        }))
+        .await;
+
+    moved.assert_ok();
+    let body = moved.json();
+    let child_answer = &body["components"][1];
+    let rendered: Value =
+        serde_json::from_str(child_answer["snapshot"].as_str().expect("the child rendered")).expect("valid JSON");
+
+    assert_eq!(rendered["data"]["step"], json!(1), "the parent's value reached the child");
+    assert!(
+        child_answer["effects"]["html"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("data-child-step>1"),
+        "the child's markup shows the new step: {}",
+        child_answer["effects"]["html"]
+    );
+}

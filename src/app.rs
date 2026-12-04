@@ -25,6 +25,12 @@ pub fn configure() -> ApplicationBuilder {
                 components
                     .register::<crate::livewire::page_demo::PageDemo>("page-demo")
                     .expect("the page component is registered once");
+                components
+                    .register::<crate::livewire::nested::NestedWrapper>("nested-wrapper")
+                    .expect("the wrapper is registered once");
+                components
+                    .register::<crate::livewire::nested::NestedChild>("nested-child")
+                    .expect("the child is registered once");
             }));
         })
         .with_migrations(laravel::db::migrations!("database/migrations"))

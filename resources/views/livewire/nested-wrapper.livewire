@@ -1,0 +1,8 @@
+<div class="card" data-wrapper>
+    <h2>Reactive parent</h2>
+    <p class="muted">The parent passes <code>step</code> down; an unchanged child skips its own render.</p>
+
+    <button type="button" wire:click="bump" data-bump>Bump</button>
+
+    {{ livewire("nested-child", {"step": step}, "nested-child-1") }}
+</div>
