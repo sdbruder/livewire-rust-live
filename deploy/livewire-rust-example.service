@@ -1,0 +1,20 @@
+# The feature lab, served on livewire-rust-example.bruder.com.br.
+# Install as /etc/systemd/system/livewire-rust-example.service.
+[Unit]
+Description=livewire-rust feature lab (Laravel Rust demo)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=hermes
+Group=hermes
+WorkingDirectory=/home/hermes/livewire-rust-example
+EnvironmentFile=/home/hermes/livewire-rust-example/.env
+ExecStart=/home/hermes/livewire-rust-example/bin/app
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
