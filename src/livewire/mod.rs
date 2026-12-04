@@ -4,5 +4,6 @@ pub mod counter;
 pub mod deferred;
 pub mod nested;
 pub mod page_demo;
+pub mod post_list;
 pub mod profile;
 pub mod ticker;

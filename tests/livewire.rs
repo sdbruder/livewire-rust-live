@@ -1113,3 +1113,81 @@ async fn a_failed_rule_renders_with_its_message_in_the_snapshot(app: Application
         "no errors once the field passes: {snapshot}"
     );
 }
+
+#[laravel::test]
+async fn a_component_pages_through_the_paginator(app: Application) -> laravel::Result<()> {
+    use app::models::{Post, User};
+    use laravel::model::create;
+
+    let user = User::factory().create().await?;
+
+    for title in ["First", "Second", "Third"] {
+        create!(Post {
+            user: &user,
+            title,
+            body: "Body"
+        })
+        .await?;
+    }
+
+    let html = app.get("/livewire/post-list").await.text();
+    let page = parse(&html);
+
+    // The newest two rows, and the page's own address.
+    assert_eq!(html.matches("data-row=").count(), 2, "a page holds two rows");
+    assert!(html.contains("data-row"), "rows render: {html}");
+    assert!(
+        html.contains(">Third<") && html.contains(">Second<"),
+        "newest first: {html}"
+    );
+    assert!(!html.contains(">First<"), "the older post waits for page two");
+
+    let moved = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "next", "params": [], "metadata": {}}]),
+        ))
+        .await;
+
+    moved.assert_ok();
+
+    let body = moved.json();
+    let component = &body["components"][0];
+    let markup = component["effects"]["html"].as_str().unwrap_or_default();
+    assert!(
+        markup.contains(">First<"),
+        "the next page holds the older post: {markup}"
+    );
+    assert!(!markup.contains(">Third<"), "the first page's rows are gone: {markup}");
+
+    let snapshot: Value =
+        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(snapshot["data"]["page"], json!(2));
+    assert_eq!(snapshot["data"]["last_page"], json!(2));
+
+    // A page past the end is clamped rather than empty.
+    let clamped = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            component["snapshot"].as_str().expect("a snapshot"),
+            json!({}),
+            json!([{"method": "go", "params": [99], "metadata": {}}]),
+        ))
+        .await;
+    clamped.assert_ok();
+    let snapshot: Value = serde_json::from_str(
+        clamped.json()["components"][0]["snapshot"]
+            .as_str()
+            .expect("a snapshot"),
+    )
+    .expect("valid JSON");
+    assert_eq!(snapshot["data"]["page"], json!(2), "the page stays inside the range");
+
+    Ok(())
+}

@@ -32,6 +32,9 @@ pub fn configure() -> ApplicationBuilder {
                     components
                         .register::<crate::livewire::nested::NestedChild>("nested-child")
                         .expect("the child is registered once");
+                    components
+                        .register::<crate::livewire::post_list::PostList>("post-list")
+                        .expect("the post list is registered once");
                 },
             ));
         })

@@ -9,6 +9,25 @@ pub async fn counter() -> View {
 }
 
 /// Renders the same component twice, which proves a `@script` block runs once per page.
+/// Renders the first page of posts, which the component then pages through.
+pub async fn post_list() -> laravel::Result<View> {
+    use crate::models::Post;
+    use laravel::prelude::*;
+
+    let paginator = Post::query().order_by(Post::id.desc()).paginate(2).page(1).await?;
+    let posts: Vec<_> = paginator
+        .items()
+        .iter()
+        .map(|post| crate::livewire::post_list::Row {
+            id: post.id,
+            title: post.title.clone(),
+        })
+        .collect();
+    let last_page = paginator.last_page();
+
+    Ok(view("livewire.post-list-page", data! { posts, last_page }))
+}
+
 /// Renders a parent that passes a reactive prop to a child.
 pub async fn nested() -> View {
     view("livewire.nested-page", ())
