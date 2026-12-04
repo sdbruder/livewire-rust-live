@@ -3,6 +3,7 @@
 
     <p>
         Count: <strong data-count>{{ count }}</strong>
+        <span class="muted" data-doubled>doubled: {{ doubled }}</span>
         <span class="muted">step {{ step }}</span>
     </p>
 

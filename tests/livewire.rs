@@ -366,6 +366,26 @@ async fn an_unchanged_query_string_field_reports_nothing(app: Application) {
 }
 
 #[laravel::test]
+async fn a_computed_property_renders_and_follows_the_state(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+    let html = app.get("/livewire/counter").await.text();
+    assert!(html.contains("data-doubled>doubled: 10<"), "the computed value renders");
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .await;
+    response.assert_ok();
+
+    let markup = response.json()["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("markup")
+        .to_owned();
+    assert!(markup.contains("data-doubled>doubled: 12<"), "the computed value follows the count");
+}
+
+#[laravel::test]
 async fn the_update_endpoint_hides_itself_from_other_clients(app: Application) {
     let page = parse(&app.get("/livewire/counter").await.text());
 

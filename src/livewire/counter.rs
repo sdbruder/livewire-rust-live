@@ -52,6 +52,12 @@ impl Counter {
         self.count = 0;
     }
 
+    /// Twice the count, computed for the template rather than stored on the wire.
+    #[livewire(computed)]
+    pub fn doubled(&self) -> i32 {
+        self.count * 2
+    }
+
     /// Records the browser's choice in the session.
     pub fn select(&mut self, value: i64) {
         self.selection = value;
