@@ -12,8 +12,7 @@ use serde_json::{Map, json};
 /// Answers with the `page-demo` component rendered as a page.
 pub async fn page_demo(registry: Inject<Arc<ComponentRegistry>>) -> Response {
     let params = Params::Named(Map::from_iter([("title".to_owned(), json!("A page component"))]));
-    let html = livewire::page::render_page(&registry, "page-demo", params)
-        .expect("the page component renders");
+    let html = livewire::page::render_page(&registry, "page-demo", params).expect("the page component renders");
 
     Response::new(Html::raw(html))
 }

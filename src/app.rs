@@ -9,29 +9,31 @@ use crate::routes;
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_providers(|providers| {
-            providers.add(LivewireServiceProvider::new(|components: &mut livewire::ComponentRegistry| {
-                components
-                    .register::<crate::livewire::counter::Counter>("counter")
-                    .expect("the counter component is registered once");
-                components
-                    .register::<crate::livewire::profile::Profile>("profile")
-                    .expect("the profile component is registered once");
-                components
-                    .register::<crate::livewire::deferred::Deferred>("deferred")
-                    .expect("the deferred component is registered once");
-                components
-                    .register::<crate::livewire::ticker::Ticker>("ticker")
-                    .expect("the ticker component is registered once");
-                components
-                    .register::<crate::livewire::page_demo::PageDemo>("page-demo")
-                    .expect("the page component is registered once");
-                components
-                    .register::<crate::livewire::nested::NestedWrapper>("nested-wrapper")
-                    .expect("the wrapper is registered once");
-                components
-                    .register::<crate::livewire::nested::NestedChild>("nested-child")
-                    .expect("the child is registered once");
-            }));
+            providers.add(LivewireServiceProvider::new(
+                |components: &mut livewire::ComponentRegistry| {
+                    components
+                        .register::<crate::livewire::counter::Counter>("counter")
+                        .expect("the counter component is registered once");
+                    components
+                        .register::<crate::livewire::profile::Profile>("profile")
+                        .expect("the profile component is registered once");
+                    components
+                        .register::<crate::livewire::deferred::Deferred>("deferred")
+                        .expect("the deferred component is registered once");
+                    components
+                        .register::<crate::livewire::ticker::Ticker>("ticker")
+                        .expect("the ticker component is registered once");
+                    components
+                        .register::<crate::livewire::page_demo::PageDemo>("page-demo")
+                        .expect("the page component is registered once");
+                    components
+                        .register::<crate::livewire::nested::NestedWrapper>("nested-wrapper")
+                        .expect("the wrapper is registered once");
+                    components
+                        .register::<crate::livewire::nested::NestedChild>("nested-child")
+                        .expect("the child is registered once");
+                },
+            ));
         })
         .with_migrations(laravel::db::migrations!("database/migrations"))
         .with_schema(laravel::db::schema!("database/schema"))

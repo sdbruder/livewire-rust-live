@@ -13,10 +13,10 @@ struct Page {
 fn parse(html: &str) -> Page {
     Page {
         update_uri: attribute(html, "data-update-uri").expect("the page names the update endpoint"),
-        token: attribute(html, "content").filter(|_| html.contains("csrf-token")).unwrap_or_default(),
-        snapshot: unescape(
-            &first_component(html).expect("the page rendered the component"),
-        ),
+        token: attribute(html, "content")
+            .filter(|_| html.contains("csrf-token"))
+            .unwrap_or_default(),
+        snapshot: unescape(&first_component(html).expect("the page rendered the component")),
     }
 }
 
@@ -79,9 +79,15 @@ async fn the_counter_page_renders_its_snapshot_and_runtime(app: Application) {
     assert!(html.contains("name=\"csrf-token\""), "the page carries the token");
 
     let page = parse(&html);
-    assert!(page.update_uri.starts_with("/livewire-"), "the endpoint is application-specific");
+    assert!(
+        page.update_uri.starts_with("/livewire-"),
+        "the endpoint is application-specific"
+    );
     assert!(!page.token.is_empty(), "the token is readable");
-    assert!(page.snapshot.contains("\"name\":\"counter\""), "the snapshot names the component");
+    assert!(
+        page.snapshot.contains("\"name\":\"counter\""),
+        "the snapshot names the component"
+    );
 }
 
 #[laravel::test]
@@ -91,7 +97,12 @@ async fn an_action_updates_the_state_and_returns_new_markup(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "increment", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     response.assert_ok();
@@ -99,8 +110,12 @@ async fn an_action_updates_the_state_and_returns_new_markup(app: Application) {
     let body = response.json();
     let component = &body["components"][0];
 
-    assert_eq!(component["effects"]["html"].as_str().map(|html| html.contains(">6<")), Some(true));
-    let snapshot: Value = serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(
+        component["effects"]["html"].as_str().map(|html| html.contains(">6<")),
+        Some(true)
+    );
+    let snapshot: Value =
+        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
     assert_eq!(snapshot["data"]["count"], json!(6));
 }
 
@@ -111,13 +126,22 @@ async fn a_typed_parameter_reaches_its_action(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "add", "params": [10], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "add", "params": [10], "metadata": {}}]),
+        ))
         .await;
 
     response.assert_ok();
 
-    let snapshot: Value =
-        serde_json::from_str(response.json()["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    let snapshot: Value = serde_json::from_str(
+        response.json()["components"][0]["snapshot"]
+            .as_str()
+            .expect("a snapshot"),
+    )
+    .expect("valid JSON");
     assert_eq!(snapshot["data"]["count"], json!(15));
 }
 
@@ -128,13 +152,22 @@ async fn a_model_update_reaches_the_field_the_browser_sent(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({"step": 4}), json!([{"method": "$refresh", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({"step": 4}),
+            json!([{"method": "$refresh", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     response.assert_ok();
 
-    let snapshot: Value =
-        serde_json::from_str(response.json()["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    let snapshot: Value = serde_json::from_str(
+        response.json()["components"][0]["snapshot"]
+            .as_str()
+            .expect("a snapshot"),
+    )
+    .expect("valid JSON");
     assert_eq!(snapshot["data"]["step"], json!(4));
 }
 
@@ -147,7 +180,12 @@ async fn a_tampered_snapshot_is_rejected(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &snapshot.to_string(), json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &snapshot.to_string(),
+            json!({}),
+            json!([{"method": "increment", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     // In debug mode the framework renders its detailed page, as upstream does; in production the
@@ -164,7 +202,12 @@ async fn a_rolled_back_release_token_is_rejected(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &snapshot.to_string(), json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &snapshot.to_string(),
+            json!({}),
+            json!([{"method": "increment", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     response.assert_status(500);
@@ -177,7 +220,12 @@ async fn a_locked_property_cannot_be_updated(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({"id": "hacked"}), json!([{"method": "$refresh", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({"id": "hacked"}),
+            json!([{"method": "$refresh", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     response.assert_status(419);
@@ -190,7 +238,12 @@ async fn an_unknown_action_is_rejected(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "deleteEverything", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "deleteEverything", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     // Debug mode renders the framework's page, as upstream's `MethodNotFoundException` does. The
@@ -200,14 +253,15 @@ async fn an_unknown_action_is_rejected(app: Application) {
 
 #[laravel::test]
 async fn production_answers_a_bare_419_without_leaking_details() {
-    let app = app::testing::configure()
-        .with_envs([("APP_DEBUG", "false")])
-        .create();
+    let app = app::testing::configure().with_envs([("APP_DEBUG", "false")]).create();
 
     let page = parse(&app.get("/livewire/counter").await.text());
 
     for (snapshot, calls) in [
-        (page.snapshot.clone(), json!([{"method": "deleteEverything", "params": [], "metadata": {}}])),
+        (
+            page.snapshot.clone(),
+            json!([{"method": "deleteEverything", "params": [], "metadata": {}}]),
+        ),
         (
             {
                 let mut tampered: Value = serde_json::from_str(&page.snapshot).expect("valid JSON");
@@ -235,7 +289,12 @@ async fn a_redirect_action_sends_no_markup(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "leave", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "leave", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     response.assert_ok();
@@ -252,7 +311,12 @@ async fn a_dispatch_effect_reaches_the_browser(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "announce", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "announce", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     let effects = &response.json()["components"][0]["effects"];
@@ -267,7 +331,12 @@ async fn a_renderless_action_returns_no_markup(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "quietly", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "quietly", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     let component = &response.json()["components"][0];
@@ -279,26 +348,36 @@ async fn a_renderless_action_returns_no_markup(app: Application) {
 async fn a_session_property_persists_outside_the_snapshot(app: Application) {
     let page_response = app.get("/livewire/counter").await;
     let page = parse(&page_response.text());
-    assert!(page_response.text().contains("data-selection>0<"), "the session starts empty");
+    assert!(
+        page_response.text().contains("data-selection>0<"),
+        "the session starts empty"
+    );
 
     let update_response = app
         .post(&page.update_uri)
         .with_cookies_from(&page_response)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "select", "params": [7], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "select", "params": [7], "metadata": {}}]),
+        ))
         .await;
     update_response.assert_ok();
 
     let snapshot: Value = serde_json::from_str(
-        update_response.json()["components"][0]["snapshot"].as_str().expect("a snapshot"),
+        update_response.json()["components"][0]["snapshot"]
+            .as_str()
+            .expect("a snapshot"),
     )
     .expect("valid JSON");
-    assert!(snapshot["data"].get("selection").is_none(), "a session field stays out of the snapshot");
+    assert!(
+        snapshot["data"].get("selection").is_none(),
+        "a session field stays out of the snapshot"
+    );
 
-    let reloaded = app
-        .get("/livewire/counter")
-        .with_cookies_from(&update_response)
-        .await;
+    let reloaded = app.get("/livewire/counter").with_cookies_from(&update_response).await;
     reloaded.assert_ok();
     assert!(
         reloaded.text().contains("data-selection>7<"),
@@ -313,7 +392,12 @@ async fn a_download_action_returns_a_file_instead_of_markup(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "export", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "export", "params": [], "metadata": {}}]),
+        ))
         .await;
     response.assert_ok();
 
@@ -330,7 +414,10 @@ async fn a_query_string_field_starts_from_the_page_url(app: Application) {
     response.assert_ok();
 
     let html = response.text();
-    assert!(html.contains("data-search>widgets<"), "the query string reached the field");
+    assert!(
+        html.contains("data-search>widgets<"),
+        "the query string reached the field"
+    );
     assert!(html.contains("data-page>page 3<"), "and reached the second field");
 }
 
@@ -363,7 +450,12 @@ async fn an_update_does_not_resend_the_url_descriptor(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({"search": "bolts"}), json!([{"method": "$refresh", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({"search": "bolts"}),
+            json!([{"method": "$refresh", "params": [], "metadata": {}}]),
+        ))
         .await;
     response.assert_ok();
 
@@ -383,7 +475,12 @@ async fn a_computed_property_renders_and_follows_the_state(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "increment", "params": [], "metadata": {}}]),
+        ))
         .await;
     response.assert_ok();
 
@@ -391,7 +488,10 @@ async fn a_computed_property_renders_and_follows_the_state(app: Application) {
         .as_str()
         .expect("markup")
         .to_owned();
-    assert!(markup.contains("data-doubled>doubled: 12<"), "the computed value follows the count");
+    assert!(
+        markup.contains("data-doubled>doubled: 12<"),
+        "the computed value follows the count"
+    );
 }
 
 #[laravel::test]
@@ -411,7 +511,9 @@ async fn a_dispatched_event_runs_the_listener_that_handles_it(app: Application) 
     response.assert_ok();
 
     let snapshot: Value = serde_json::from_str(
-        response.json()["components"][0]["snapshot"].as_str().expect("a snapshot"),
+        response.json()["components"][0]["snapshot"]
+            .as_str()
+            .expect("a snapshot"),
     )
     .expect("valid JSON");
     assert_eq!(snapshot["data"]["count"], json!(0), "the listener ran");
@@ -442,13 +544,21 @@ async fn a_json_action_answers_with_its_value_and_no_markup(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "report", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "report", "params": [], "metadata": {}}]),
+        ))
         .await;
     response.assert_ok();
 
     let component = &response.json()["components"][0];
     assert_eq!(component["effects"]["returns"], json!([{"count": 5, "doubled": 10}]));
-    assert!(component["effects"].get("html").is_none(), "a JSON action renders nothing");
+    assert!(
+        component["effects"].get("html").is_none(),
+        "a JSON action renders nothing"
+    );
     assert!(component.get("snapshot").is_none(), "and sends no snapshot");
 
     let page_snapshot: Value = serde_json::from_str(&page.snapshot).expect("valid JSON");
@@ -471,10 +581,18 @@ async fn every_render_carries_the_components_transition(app: Application) {
     let response = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "increment", "params": [], "metadata": {}}]),
+        ))
         .await;
 
-    assert_eq!(response.json()["components"][0]["effects"]["transition"], json!({"type": "fade"}));
+    assert_eq!(
+        response.json()["components"][0]["effects"]["transition"],
+        json!({"type": "fade"})
+    );
 }
 
 #[laravel::test]
@@ -492,10 +610,8 @@ async fn a_script_block_runs_once_even_with_two_components_of_one_type(app: Appl
     );
     assert_eq!(html.matches("wire:id=\"").count(), 2, "both components render");
 
-    let snapshot: Value = serde_json::from_str(&unescape(
-        &first_component(&html).expect("the first component"),
-    ))
-    .expect("valid JSON");
+    let snapshot: Value =
+        serde_json::from_str(&unescape(&first_component(&html).expect("the first component"))).expect("valid JSON");
     assert_eq!(snapshot["memo"]["scripts"], json!(["counter:script:0"]));
 }
 
@@ -515,8 +631,12 @@ async fn a_component_module_is_served_from_its_encoded_url(app: Application) {
     assert!(style.text().contains("tabular-nums"));
 
     // A component without a module, a name that would escape, and a wrong extension are all 404s.
-    app.get(format!("{prefix}/js/missing-component.js")).await.assert_status(404);
-    app.get(format!("{prefix}/js/..--etc--passwd.js")).await.assert_status(404);
+    app.get(format!("{prefix}/js/missing-component.js"))
+        .await
+        .assert_status(404);
+    app.get(format!("{prefix}/js/..--etc--passwd.js"))
+        .await
+        .assert_status(404);
     app.get(format!("{prefix}/js/counter.css")).await.assert_status(404);
 }
 
@@ -591,7 +711,10 @@ async fn a_form_object_is_updated_through_its_paths(app: Application) {
 
     let snapshot: Value =
         serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
-    assert_eq!(snapshot["data"]["preferences"], json!({ "name": "Ada", "newsletter": true }));
+    assert_eq!(
+        snapshot["data"]["preferences"],
+        json!({ "name": "Ada", "newsletter": true })
+    );
     assert_eq!(component["effects"]["returns"], json!([]), "no calls, no return slots");
 }
 
@@ -602,7 +725,12 @@ async fn an_unauthorized_action_is_refused_with_a_403(app: Application) {
     let refused = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "secret", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "secret", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     refused.assert_forbidden();
@@ -611,7 +739,12 @@ async fn an_unauthorized_action_is_refused_with_a_403(app: Application) {
     let allowed = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "increment", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     allowed.assert_ok();
@@ -629,12 +762,21 @@ async fn a_lazy_component_renders_a_placeholder_then_its_view(app: Application) 
     assert!(!html.contains("data-title"), "the first render leaves the view out");
 
     let snapshot: Value = serde_json::from_str(&unescape(&page.snapshot)).expect("valid JSON");
-    assert_eq!(snapshot["memo"]["lazyLoaded"], json!(false), "the component is not loaded yet");
+    assert_eq!(
+        snapshot["memo"]["lazyLoaded"],
+        json!(false),
+        "the component is not loaded yet"
+    );
 
     let loaded = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "$refresh", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "$refresh", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     loaded.assert_ok();
@@ -647,7 +789,11 @@ async fn a_lazy_component_renders_a_placeholder_then_its_view(app: Application) 
 
     let snapshot: Value =
         serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
-    assert_eq!(snapshot["memo"]["lazyLoaded"], json!(true), "the component is loaded now");
+    assert_eq!(
+        snapshot["memo"]["lazyLoaded"],
+        json!(true),
+        "the component is loaded now"
+    );
 }
 
 #[laravel::test]
@@ -656,7 +802,10 @@ async fn an_island_answer_carries_its_fragment_and_not_the_markup(app: Applicati
     let page = parse(&html);
 
     assert!(html.contains("FRAGMENT:type=island|name=log"), "the block is an island");
-    assert!(html.contains("<p data-count>0</p>") || html.contains("data-count>0"), "it starts at zero");
+    assert!(
+        html.contains("<p data-count>0</p>") || html.contains("data-count>0"),
+        "it starts at zero"
+    );
 
     let loaded = app
         .post(&page.update_uri)
@@ -678,13 +827,25 @@ async fn an_island_answer_carries_its_fragment_and_not_the_markup(app: Applicati
     let body = loaded.json();
     let effects = &body["components"][0]["effects"];
 
-    assert!(effects.get("html").is_none(), "the whole component is not sent: {effects}");
+    assert!(
+        effects.get("html").is_none(),
+        "the whole component is not sent: {effects}"
+    );
     let fragments = effects["islandFragments"].as_array().expect("island fragments");
     assert_eq!(fragments.len(), 1, "one fragment per island the call came from");
     let fragment = fragments[0].as_str().expect("fragment html");
-    assert!(fragment.contains("name=log"), "the fragment names its island: {fragment}");
-    assert!(fragment.contains("data-count>1"), "the fragment holds the new state: {fragment}");
-    assert!(!fragment.contains("data-tick"), "the button is outside the island: {fragment}");
+    assert!(
+        fragment.contains("name=log"),
+        "the fragment names its island: {fragment}"
+    );
+    assert!(
+        fragment.contains("data-count>1"),
+        "the fragment holds the new state: {fragment}"
+    );
+    assert!(
+        !fragment.contains("data-tick"),
+        "the button is outside the island: {fragment}"
+    );
 }
 
 #[laravel::test]
@@ -695,20 +856,33 @@ async fn a_page_component_renders_the_whole_document(app: Application) {
 
     let html = response.text();
     assert!(html.contains("<!DOCTYPE html>"), "the layout is part of the response");
-    assert!(html.contains("<h1>A page component</h1>"), "the component's own view renders");
+    assert!(
+        html.contains("<h1>A page component</h1>"),
+        "the component's own view renders"
+    );
     assert!(html.contains("wire:snapshot"), "the page is a live component");
-    assert!(html.contains("livewire-styles") || html.contains("<style"), "the styles are present");
+    assert!(
+        html.contains("livewire-styles") || html.contains("<style"),
+        "the styles are present"
+    );
 
     let page = parse(&html);
     let clicked = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "click", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "click", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     clicked.assert_ok();
     let snapshot: Value = serde_json::from_str(
-        clicked.json()["components"][0]["snapshot"].as_str().expect("a snapshot"),
+        clicked.json()["components"][0]["snapshot"]
+            .as_str()
+            .expect("a snapshot"),
     )
     .expect("valid JSON");
     assert_eq!(snapshot["data"]["clicks"], json!(1), "the page is live");
@@ -721,7 +895,12 @@ async fn a_policy_that_fails_is_a_server_fault_not_a_refusal(app: Application) {
     let failed = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "fragile", "params": [], "metadata": {}}])))
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "fragile", "params": [], "metadata": {}}]),
+        ))
         .await;
 
     // A production response keeps the message out of the body, as every 500 does; the status is
@@ -757,20 +936,36 @@ async fn an_unchanged_reactive_child_skips_its_render(app: Application) {
     // The parent's slot renders as elements, and is not component state.
     let slot_at = html.find("data-slot>").expect("the child renders its slot");
     let slot = &html[slot_at..(slot_at + 200).min(html.len())];
-    assert!(slot.contains("<em data-slot-content>"), "the slot's markup renders: {slot}");
+    assert!(
+        slot.contains("<em data-slot-content>"),
+        "the slot's markup renders: {slot}"
+    );
     assert!(!slot.contains("&lt;em"), "the slot is not escaped: {slot}");
-    assert!(slot.contains("FRAGMENT:type=slot"), "the slot is a fragment of the child: {slot}");
+    assert!(
+        slot.contains("FRAGMENT:type=slot"),
+        "the slot is a fragment of the child: {slot}"
+    );
 
     let wrapper: Value = serde_json::from_str(&all[0]).expect("the wrapper's snapshot");
     let child: Value = serde_json::from_str(&all[1]).expect("the child's snapshot");
     assert_eq!(wrapper["memo"]["name"], "nested-wrapper");
     assert_eq!(child["memo"]["name"], "nested-child");
-    assert_eq!(child["memo"]["props"], json!(["step"]), "the child names the prop it is driven by");
-    assert!(child["data"].get("slot").is_none(), "a slot is not component state: {child}");
+    assert_eq!(
+        child["memo"]["props"],
+        json!(["step"]),
+        "the child names the prop it is driven by"
+    );
+    assert!(
+        child["data"].get("slot").is_none(),
+        "a slot is not component state: {child}"
+    );
 
     let child_id = child["memo"]["id"].as_str().expect("the child's id");
     let marker = format!("FRAGMENT:type=slot|name=slot|token=slot|id={child_id}");
-    assert!(html.contains(&marker), "the child marks its slot as its own fragment: {marker}");
+    assert!(
+        html.contains(&marker),
+        "the child marks its slot as its own fragment: {marker}"
+    );
     let child_id = child["memo"]["id"].as_str().expect("an id").to_owned();
 
     let commit = || json!([{"method": "$commit", "params": [], "metadata": {}}]);
@@ -800,8 +995,14 @@ async fn an_unchanged_reactive_child_skips_its_render(app: Application) {
         .expect("the wrapper sends the slot it stubbed");
     assert_eq!(fragments.len(), 1, "one slot, one fragment");
     let fragment = fragments[0].as_str().expect("fragment html");
-    assert!(fragment.contains(&format!("id={child_id}")), "the fragment names the child: {fragment}");
-    assert!(fragment.contains("<em data-slot-content>"), "the fragment holds the slot: {fragment}");
+    assert!(
+        fragment.contains(&format!("id={child_id}")),
+        "the fragment names the child: {fragment}"
+    );
+    assert!(
+        fragment.contains("<em data-slot-content>"),
+        "the fragment holds the slot: {fragment}"
+    );
     assert_eq!(components[1]["skip"], json!(true), "the child is skipped");
     assert_eq!(components[1]["id"], json!(child_id), "the answer names the child");
 
@@ -824,9 +1025,16 @@ async fn an_unchanged_reactive_child_skips_its_render(app: Application) {
     let rendered: Value =
         serde_json::from_str(child_answer["snapshot"].as_str().expect("the child rendered")).expect("valid JSON");
 
-    assert_eq!(rendered["data"]["step"], json!(1), "the parent's value reached the child");
+    assert_eq!(
+        rendered["data"]["step"],
+        json!(1),
+        "the parent's value reached the child"
+    );
     let child_html = child_answer["effects"]["html"].as_str().unwrap_or_default();
-    assert!(child_html.contains("data-child-step>1"), "the child's markup shows the new step: {child_html}");
+    assert!(
+        child_html.contains("data-child-step>1"),
+        "the child's markup shows the new step: {child_html}"
+    );
     assert!(
         child_html.contains("<em data-slot-content>"),
         "the slot still renders on a later render: {child_html}"

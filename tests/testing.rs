@@ -32,7 +32,9 @@ async fn the_harness_mounts_sets_and_calls_without_a_request(app: Application) {
     test.assert_set("count", json!(3));
     test.assert_see("Count:");
 
-    test.call("increment", Params::default()).await.expect("the action runs");
+    test.call("increment", Params::default())
+        .await
+        .expect("the action runs");
 
     test.assert_set("count", json!(4));
     test.assert_set("step", json!(1));
@@ -50,7 +52,9 @@ async fn the_harness_drives_a_form_object_by_path(app: Application) {
     let mut test = Testable::mount(Arc::new(registry), "profile", Params::default()).expect("mounts");
 
     test.set("preferences.name", json!("Ada")).await.expect("sets the name");
-    test.set("preferences.newsletter", json!(true)).await.expect("sets the checkbox");
+    test.set("preferences.newsletter", json!(true))
+        .await
+        .expect("sets the checkbox");
 
     test.assert_set("preferences.name", json!("Ada"));
     test.assert_see("Ada");
@@ -137,7 +141,11 @@ async fn an_error_reaches_the_browser_through_the_memo(app: Application) {
         .expect("the profile is registered once");
     let mut test = Testable::mount(Arc::new(registry), "profile", Params::default()).expect("mounts");
 
-    assert_eq!(test.snapshot().memo_value("errors"), None, "a fresh component has no errors");
+    assert_eq!(
+        test.snapshot().memo_value("errors"),
+        None,
+        "a fresh component has no errors"
+    );
 
     test.call("reject", Params::default()).await.expect("the action runs");
 

@@ -97,11 +97,7 @@ impl Counter {
 
     /// Sends the count as a file instead of rendering the component again.
     pub fn export(&mut self, context: &mut ComponentContext) {
-        context.download(
-            "counter.csv",
-            format!("count,{}\n", self.count),
-            "text/csv",
-        );
+        context.download("counter.csv", format!("count,{}\n", self.count), "text/csv");
     }
 
     /// Adds `by` to the count, which the browser passes as a positionally or a named parameter.
@@ -119,10 +115,7 @@ impl Counter {
 
     /// Runs a little script in the browser, through the `xjs` effect.
     pub fn celebrate(&mut self, context: &mut ComponentContext) {
-        context.add_effect(
-            "xjs",
-            json!(format!("window.__counterCelebrated = {}", self.count)),
-        );
+        context.add_effect("xjs", json!(format!("window.__counterCelebrated = {}", self.count)));
     }
 
     /// Leaves the page, which the browser follows without rendering the component again.
