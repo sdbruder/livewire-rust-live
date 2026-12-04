@@ -1191,3 +1191,101 @@ async fn a_component_pages_through_the_paginator(app: Application) -> laravel::R
 
     Ok(())
 }
+
+#[laravel::test]
+async fn a_model_reference_fetches_its_row_before_the_render(app: Application) -> laravel::Result<()> {
+    use app::models::{Post, User};
+    use laravel::model::create;
+
+    let user = User::factory().create().await?;
+    let post = create!(Post {
+        user: &user,
+        title: "Held by reference",
+        body: "The body"
+    })
+    .await?;
+
+    let html = app.get("/livewire/post-card").await.text();
+    let page = parse(&html);
+
+    assert!(html.contains("data-empty"), "an empty reference shows nothing: {html}");
+    let start: Value = serde_json::from_str(&unescape(&page.snapshot)).expect("valid JSON");
+    assert_eq!(start["data"]["post"], Value::Null, "an empty reference crosses as null");
+
+    // The action points the card at the row; the same response already renders it.
+    let loaded = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "load", "params": [post.id], "metadata": {}}]),
+        ))
+        .await;
+
+    loaded.assert_ok();
+
+    let body = loaded.json();
+    let component = &body["components"][0];
+    let markup = component["effects"]["html"].as_str().unwrap_or_default();
+    assert!(
+        markup.contains("Held by reference"),
+        "the fetched row renders: {markup}"
+    );
+    assert!(markup.contains("The body"), "its columns render: {markup}");
+
+    let snapshot: Value =
+        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(snapshot["data"]["post"], json!(post.id), "the snapshot keeps the key");
+    assert_eq!(
+        snapshot["data"]["__meta__"]["post"]["class"], "post",
+        "the synthesizer's metadata rides beside it"
+    );
+    assert!(
+        !snapshot["data"].to_string().contains("Held by reference"),
+        "the row itself never crosses the wire: {snapshot}"
+    );
+
+    // A browser update writes the key as well, and the second resolve pass fetches it.
+    let second = create!(Post {
+        user: &user,
+        title: "Second post",
+        body: "Another body"
+    })
+    .await?;
+    let set = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            component["snapshot"].as_str().expect("a snapshot"),
+            json!({ "post": second.id }),
+            json!([]),
+        ))
+        .await;
+
+    set.assert_ok();
+    let body = set.json();
+    let markup = body["components"][0]["effects"]["html"].as_str().unwrap_or_default();
+    assert!(
+        markup.contains("Second post"),
+        "a $set-style key resolves too: {markup}"
+    );
+
+    // A key that names nothing is a 404, not an empty card.
+    let missing = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "load", "params": [9_999_999], "metadata": {}}]),
+        ))
+        .await;
+
+    assert_eq!(missing.status(), 404, "a missing row is not found");
+
+    Ok(())
+}
