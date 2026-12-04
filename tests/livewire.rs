@@ -395,6 +395,89 @@ async fn a_computed_property_renders_and_follows_the_state(app: Application) {
 }
 
 #[laravel::test]
+async fn a_dispatched_event_runs_the_listener_that_handles_it(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "__dispatch", "params": ["counter-reset", []], "metadata": {}}]),
+        ))
+        .await;
+    response.assert_ok();
+
+    let snapshot: Value = serde_json::from_str(
+        response.json()["components"][0]["snapshot"].as_str().expect("a snapshot"),
+    )
+    .expect("valid JSON");
+    assert_eq!(snapshot["data"]["count"], json!(0), "the listener ran");
+}
+
+#[laravel::test]
+async fn an_event_the_component_does_not_listen_for_is_rejected(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "__dispatch", "params": ["counter-never", []], "metadata": {}}]),
+        ))
+        .await;
+
+    response.assert_status(500).assert_see("counter-never");
+}
+
+#[laravel::test]
+async fn a_json_action_answers_with_its_value_and_no_markup(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "report", "params": [], "metadata": {}}])))
+        .await;
+    response.assert_ok();
+
+    let component = &response.json()["components"][0];
+    assert_eq!(component["effects"]["returns"], json!([{"count": 5, "doubled": 10}]));
+    assert!(component["effects"].get("html").is_none(), "a JSON action renders nothing");
+    assert!(component.get("snapshot").is_none(), "and sends no snapshot");
+
+    let page_snapshot: Value = serde_json::from_str(&page.snapshot).expect("valid JSON");
+    assert_eq!(page_snapshot["memo"]["json"], json!(["report"]));
+}
+
+#[laravel::test]
+async fn the_snapshot_lists_the_async_actions_and_the_isolation(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+    let snapshot: Value = serde_json::from_str(&page.snapshot).expect("valid JSON");
+
+    assert_eq!(snapshot["memo"]["isolate"], json!(true));
+    assert_eq!(snapshot["memo"]["async"], json!(["refresh_later", "report"]));
+}
+
+#[laravel::test]
+async fn every_render_carries_the_components_transition(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .await;
+
+    assert_eq!(response.json()["components"][0]["effects"]["transition"], json!({"type": "fade"}));
+}
+
+#[laravel::test]
 async fn the_update_endpoint_hides_itself_from_other_clients(app: Application) {
     let page = parse(&app.get("/livewire/counter").await.text());
 

@@ -34,7 +34,7 @@ pub struct Counter {
     pub renders: u32,
 }
 
-#[component]
+#[component(isolate, transition = "fade")]
 impl Counter {
     /// Starts at the count the page passed, or at zero.
     pub fn mount(&mut self, count: Option<i32>) {
@@ -54,6 +54,24 @@ impl Counter {
 
     pub fn reset(&mut self) {
         self.count = 0;
+    }
+
+    /// Runs when the page dispatches `counter-reset`, which the browser may trigger.
+    #[livewire(on = "counter-reset")]
+    pub fn reset_from_event(&mut self) {
+        self.count = 0;
+    }
+
+    /// The browser sends this call ahead of the others.
+    #[livewire(async)]
+    pub fn refresh_later(&mut self) {
+        self.step = self.step.max(1);
+    }
+
+    /// Answers with JSON instead of new markup, for a caller that only wants the value.
+    #[livewire(json)]
+    pub fn report(&mut self) -> serde_json::Value {
+        serde_json::json!({"count": self.count, "doubled": self.count * 2})
     }
 
     /// Twice the count, computed for the template rather than stored on the wire.
