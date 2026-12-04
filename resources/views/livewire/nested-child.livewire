@@ -1,4 +1,5 @@
 <div class="card" data-child>
     <h3 class="muted">Nested child</h3>
     <p>Step: <strong data-child-step>{{ step }}</strong></p>
+    <div data-slot>{{ slot }}</div>
 </div>

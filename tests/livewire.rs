@@ -754,11 +754,18 @@ async fn an_unchanged_reactive_child_skips_its_render(app: Application) {
 
     assert_eq!(all.len(), 2, "the wrapper and its child");
 
+    // The parent's slot renders as elements, and is not component state.
+    let slot_at = html.find("data-slot>").expect("the child renders its slot");
+    let slot = &html[slot_at..(slot_at + 60).min(html.len())];
+    assert!(slot.contains("<em data-slot-content>"), "the slot's markup renders: {slot}");
+    assert!(!slot.contains("&lt;em"), "the slot is not escaped: {slot}");
+
     let wrapper: Value = serde_json::from_str(&all[0]).expect("the wrapper's snapshot");
     let child: Value = serde_json::from_str(&all[1]).expect("the child's snapshot");
     assert_eq!(wrapper["memo"]["name"], "nested-wrapper");
     assert_eq!(child["memo"]["name"], "nested-child");
     assert_eq!(child["memo"]["props"], json!(["step"]), "the child names the prop it is driven by");
+    assert!(child["data"].get("slot").is_none(), "a slot is not component state: {child}");
     let child_id = child["memo"]["id"].as_str().expect("an id").to_owned();
 
     let commit = || json!([{"method": "$commit", "params": [], "metadata": {}}]);
@@ -803,12 +810,10 @@ async fn an_unchanged_reactive_child_skips_its_render(app: Application) {
         serde_json::from_str(child_answer["snapshot"].as_str().expect("the child rendered")).expect("valid JSON");
 
     assert_eq!(rendered["data"]["step"], json!(1), "the parent's value reached the child");
+    let child_html = child_answer["effects"]["html"].as_str().unwrap_or_default();
+    assert!(child_html.contains("data-child-step>1"), "the child's markup shows the new step: {child_html}");
     assert!(
-        child_answer["effects"]["html"]
-            .as_str()
-            .unwrap_or_default()
-            .contains("data-child-step>1"),
-        "the child's markup shows the new step: {}",
-        child_answer["effects"]["html"]
+        child_html.contains("<em data-slot-content>"),
+        "the slot still renders on a later render: {child_html}"
     );
 }
