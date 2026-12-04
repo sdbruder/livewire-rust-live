@@ -26,6 +26,17 @@
         <a href="/posts" wire:click.prevent="leave" data-leave>Leave</a>
     </p>
 
+    <p class="muted">
+        Search: <strong data-search>{{ search }}</strong>
+        <input type="text" wire:model.live="search" data-search-input>
+    </p>
+
+    <p class="muted">
+        Selection: <strong data-selection>{{ selection }}</strong>
+        <button type="button" wire:click="select(3)" data-select>Choose 3</button>
+        <button type="button" wire:click="export" data-export>Export</button>
+    </p>
+
     <p class="muted" data-announced hidden>Announced!</p>
 
     <div

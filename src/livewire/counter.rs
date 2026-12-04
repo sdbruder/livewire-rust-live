@@ -15,6 +15,13 @@ pub struct Counter {
     pub step: i32,
     /// A label the browser may edit.
     pub label: String,
+    /// The search term the page's query string carries, which the browser may also edit.
+    #[livewire(url(as = "q", use = "replace"))]
+    pub search: String,
+    /// A choice the browser records once, which the server keeps in the session rather than in the
+    /// snapshot, so it survives a page reload.
+    #[livewire(session(key = "counter-selection"))]
+    pub selection: i64,
     /// The instance's identity, which the browser may see but never change.
     #[livewire(locked)]
     pub id: String,
@@ -43,6 +50,20 @@ impl Counter {
 
     pub fn reset(&mut self) {
         self.count = 0;
+    }
+
+    /// Records the browser's choice in the session.
+    pub fn select(&mut self, value: i64) {
+        self.selection = value;
+    }
+
+    /// Sends the count as a file instead of rendering the component again.
+    pub fn export(&mut self, context: &mut ComponentContext) {
+        context.download(
+            "counter.csv",
+            format!("count,{}\n", self.count),
+            "text/csv",
+        );
     }
 
     /// Adds `by` to the count, which the browser passes as a positionally or a named parameter.

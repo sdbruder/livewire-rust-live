@@ -12,6 +12,7 @@ name = "app"
 [dependencies]
 laravel-rust = { version = "0.1", features = ["database-sqlite"] }
 livewire-rust = { path = "../livewire-rust", features = ["database"] }
+futures-util = "0.3"
 mimalloc = "0.1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

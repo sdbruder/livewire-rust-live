@@ -276,6 +276,96 @@ async fn a_renderless_action_returns_no_markup(app: Application) {
 }
 
 #[laravel::test]
+async fn a_session_property_persists_outside_the_snapshot(app: Application) {
+    let page_response = app.get("/livewire/counter").await;
+    let page = parse(&page_response.text());
+    assert!(page_response.text().contains("data-selection>0<"), "the session starts empty");
+
+    let update_response = app
+        .post(&page.update_uri)
+        .with_cookies_from(&page_response)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "select", "params": [7], "metadata": {}}])))
+        .await;
+    update_response.assert_ok();
+
+    let snapshot: Value = serde_json::from_str(
+        update_response.json()["components"][0]["snapshot"].as_str().expect("a snapshot"),
+    )
+    .expect("valid JSON");
+    assert!(snapshot["data"].get("selection").is_none(), "a session field stays out of the snapshot");
+
+    let reloaded = app
+        .get("/livewire/counter")
+        .with_cookies_from(&update_response)
+        .await;
+    reloaded.assert_ok();
+    assert!(
+        reloaded.text().contains("data-selection>7<"),
+        "the session carries the value to the next page"
+    );
+}
+
+#[laravel::test]
+async fn a_download_action_returns_a_file_instead_of_markup(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "export", "params": [], "metadata": {}}])))
+        .await;
+    response.assert_ok();
+
+    let effects = &response.json()["components"][0]["effects"];
+    assert_eq!(effects["download"]["name"], json!("counter.csv"));
+    assert_eq!(effects["download"]["contentType"], json!("text/csv"));
+    assert_eq!(effects["download"]["content"], json!("Y291bnQsNQo="));
+    assert_eq!(effects["skipRender"], json!(true));
+}
+
+#[laravel::test]
+async fn a_query_string_field_starts_from_the_page_url(app: Application) {
+    let response = app.get("/livewire/counter?q=widgets").await;
+    response.assert_ok();
+    assert!(
+        response.text().contains("data-search>widgets<"),
+        "the query string reached the field"
+    );
+}
+
+#[laravel::test]
+async fn an_edited_query_string_field_reports_its_new_value(app: Application) {
+    let page = parse(&app.get("/livewire/counter?q=widgets").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({"search": "bolts"}), json!([{"method": "$refresh", "params": [], "metadata": {}}])))
+        .await;
+    response.assert_ok();
+
+    assert_eq!(response.json()["components"][0]["effects"]["url"], json!({"q": "bolts"}));
+}
+
+#[laravel::test]
+async fn an_unchanged_query_string_field_reports_nothing(app: Application) {
+    let page = parse(&app.get("/livewire/counter?q=widgets").await.text());
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "increment", "params": [], "metadata": {}}])))
+        .await;
+    response.assert_ok();
+
+    assert!(
+        response.json()["components"][0]["effects"].get("url").is_none(),
+        "an unchanged query value produces no url effect"
+    );
+}
+
+#[laravel::test]
 async fn the_update_endpoint_hides_itself_from_other_clients(app: Application) {
     let page = parse(&app.get("/livewire/counter").await.text());
 

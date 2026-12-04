@@ -1709,6 +1709,7 @@ dependencies = [
 name = "laravel-rust"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
  "laravel-rust 0.1.4",
  "livewire-rust",
  "mimalloc",
@@ -2388,6 +2389,7 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
+ "serde_urlencoded",
  "sha2",
  "thiserror",
  "tower",
