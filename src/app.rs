@@ -41,6 +41,9 @@ pub fn configure() -> ApplicationBuilder {
                     components
                         .register::<crate::livewire::upload::Upload>("upload")
                         .expect("the upload component is registered once");
+                    components
+                        .register::<crate::livewire::streamer::Streamer>("streamer")
+                        .expect("the streamer is registered once");
                 },
             ));
         })

@@ -1470,3 +1470,41 @@ async fn only_a_previewable_file_can_be_previewed(app: Application) {
     let refused = app.get(&format!("{prefix}/preview-file/{text}")).await;
     assert_eq!(refused.status(), 403, "a text file is not previewable");
 }
+
+#[laravel::test]
+async fn a_streamed_answer_carries_its_frames_before_the_payload(app: Application) {
+    let html = app.get("/livewire/streamer").await.text();
+    assert!(html.contains("wire:stream=\"log\""), "the target survives the render");
+    let page = parse(&html);
+
+    let streamed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "run", "params": [], "metadata": {}}]),
+        ))
+        .await;
+
+    streamed.assert_ok();
+    assert_eq!(
+        streamed.header("content-type"),
+        Some("text/event-stream"),
+        "the answer is a stream"
+    );
+    assert_eq!(streamed.header("x-livewire-stream"), Some("true"));
+
+    let body = streamed.text();
+    assert!(body.starts_with(r#"{"stream":true"#), "the frames come first: {body:.80}");
+    assert_eq!(body.matches(r#""endStream":true"#).count(), 3, "one frame per line");
+
+    // The payload a plain answer would have sent follows the frames.
+    let payload_at = body.rfind(r#"{"components""#).expect("the payload follows the frames");
+    let payload: Value = serde_json::from_str(&body[payload_at..]).expect("the payload parses");
+    assert!(
+        payload["components"][0]["snapshot"].is_string(),
+        "the payload carries the snapshot: {payload}"
+    );
+}
