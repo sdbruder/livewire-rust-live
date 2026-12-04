@@ -1,0 +1,23 @@
+{
+  "source": {
+    "url": "src/Features/SupportQueryString/BaseUrl.php:196-206 (pushQueryStringEffect)",
+    "returns": "src/Mechanisms/HandleComponents/HandleComponents.php:548-612 (callMethods)",
+    "returnsMeta": "src/Features/SupportJson/SupportJson.php:24-49",
+    "memo_json": "src/Features/SupportJson/BaseJson.php:14-20",
+    "memo_async": "src/Features/SupportAsync/BaseAsync.php:10-14",
+    "memo_isolate": "src/Features/SupportIsolating/SupportIsolating.php:10-16"
+  },
+  "url": {
+    "search": { "as": "q", "use": "replace", "alwaysShow": false, "except": null },
+    "page": { "as": "page", "use": "push", "alwaysShow": true, "except": "keep" }
+  },
+  "memo": {
+    "isolate": true,
+    "json": ["report"],
+    "async": ["refresh_later", "report"]
+  },
+  "returns": {
+    "after_a_plain_action": [null],
+    "after_a_json_action": [{ "count": 5, "doubled": 10 }]
+  }
+}
