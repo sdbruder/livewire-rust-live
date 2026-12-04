@@ -70,3 +70,92 @@ async fn a_name_that_would_escape_the_directory_is_refused(app: Application) {
 
     assert!(!std::path::Path::new("/etc/passwd.rs").exists());
 }
+
+#[laravel::test]
+async fn livewire_layout_writes_a_page_layout(app: Application) {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let path = directory.path();
+
+    app.command(&format!("livewire:layout app --path {}", path.display()))
+        .await
+        .assert_successful()
+        .assert_output_contains("created");
+
+    let layout = std::fs::read_to_string(path.join("resources/views/layouts/app.html"))
+        .expect("the layout was written");
+    assert!(layout.contains("{% block content %}"));
+    assert!(layout.contains("{{ livewire_styles() }}"));
+    assert!(layout.contains("{{ livewire_scripts() }}"));
+}
+
+#[laravel::test]
+async fn published_stubs_are_what_the_generator_copies(app: Application) {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let path = directory.path();
+
+    app.command(&format!("livewire:stubs --path {}", path.display()))
+        .await
+        .assert_successful();
+
+    let stub = path.join("stubs/livewire/component.rs.stub");
+    let contents = std::fs::read_to_string(&stub).expect("the stub");
+    std::fs::write(&stub, contents.replace("/// A component", "/// Edited by the application")).expect("edited");
+
+    app.command(&format!("make:livewire counter --mfc --path {}", path.display()))
+        .await
+        .assert_successful();
+
+    let module = std::fs::read_to_string(path.join("src/livewire/counter.rs")).expect("the module");
+    assert!(module.contains("Edited by the application"), "the application's stub was used");
+    assert!(module.contains("pub struct Counter"));
+    assert!(
+        module.contains("#[livewire(view = \"livewire.counter\")]"),
+        "the stub's placeholder view is filled in, without doubling the namespace"
+    );
+}
+
+#[laravel::test]
+async fn livewire_publish_writes_the_runtime(app: Application) {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let path = directory.path();
+
+    app.command(&format!("livewire:publish --assets --path {}", path.display()))
+        .await
+        .assert_successful();
+
+    let bundle = path.join("public/vendor/livewire/livewire.min.js");
+    let manifest = path.join("public/vendor/livewire/manifest.json");
+
+    assert!(std::fs::metadata(&bundle).expect("the bundle").len() > 10_000);
+    assert!(std::fs::read_to_string(&manifest).expect("the manifest").contains("livewire.js"));
+}
+
+#[laravel::test]
+async fn livewire_convert_moves_a_component_between_its_two_forms(app: Application) {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let path = directory.path();
+    let module = path.join("src/livewire/counter.rs");
+    let view = path.join("resources/views/livewire/counter.livewire");
+
+    app.command(&format!("make:livewire counter --sfc --path {}", path.display()))
+        .await
+        .assert_successful();
+    assert!(!view.exists());
+
+    app.command(&format!("livewire:convert counter --path {}", path.display()))
+        .await
+        .assert_successful()
+        .assert_output_contains("wrote");
+    assert!(std::fs::read_to_string(&module).expect("the module").contains("#[livewire(view = \"livewire.counter\")]"));
+    assert!(view.exists(), "the markup moved into a view");
+
+    app.command(&format!(
+        "livewire:convert counter --path {} --remove-view",
+        path.display()
+    ))
+    .await
+    .assert_successful()
+    .assert_output_contains("removed");
+    assert!(std::fs::read_to_string(&module).expect("the module").contains("#[livewire(inline = "));
+    assert!(!view.exists(), "the view is gone");
+}
