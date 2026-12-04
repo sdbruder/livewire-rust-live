@@ -8,9 +8,9 @@ After=network-online.target
 [Service]
 User=sergio
 Group=sergio
-WorkingDirectory=/home/sergio/livewire-rust-example
-EnvironmentFile=/home/sergio/livewire-rust-example/.env
-ExecStart=/home/sergio/livewire-rust-example/bin/app
+WorkingDirectory=/var/www/livewire-rust-example
+EnvironmentFile=/var/www/livewire-rust-example/.env
+ExecStart=/var/www/livewire-rust-example/bin/app
 Restart=always
 RestartSec=5
 NoNewPrivileges=yes

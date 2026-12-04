@@ -18,6 +18,9 @@ A musl build has no glibc to match; `cargo zigbuild` supplies the linker.
 
 ## Files the binary reads at runtime
 
+The application lives in `/var/www/livewire-rust-example`, with a symlink at
+`~/livewire-rust-example` for convenience. The service's `WorkingDirectory` is the real path.
+
 | Path | Why |
 | --- | --- |
 | `resources/views/**` | the Jinja templates, including every `.livewire` view |
@@ -29,11 +32,13 @@ A musl build has no glibc to match; `cargo zigbuild` supplies the linker.
 
 ```sh
 ssh host.bruder.com.br
-mkdir -p ~/livewire-rust-example/{bin,storage/app/private/livewire-tmp}
+sudo mkdir -p /var/www/livewire-rust-example && sudo chown sergio:sergio /var/www/livewire-rust-example
+mkdir -p /var/www/livewire-rust-example/{bin,storage/app/private/livewire-tmp}
+ln -sfn /var/www/livewire-rust-example ~/livewire-rust-example   # the familiar path
 # from the client:
-rsync -a target/aarch64-unknown-linux-musl/release/laravel-rust host.bruder.com.br:livewire-rust-example/bin/app
-rsync -a resources/views host.bruder.com.br:livewire-rust-example/resources/
-rsync -a database/{migrations,schema,seeders} host.bruder.com.br:livewire-rust-example/database/
+rsync -a target/aarch64-unknown-linux-musl/release/laravel-rust host.bruder.com.br:/var/www/livewire-rust-example/bin/app
+rsync -a resources/views host.bruder.com.br:/var/www/livewire-rust-example/resources/
+rsync -a database/{migrations,schema,seeders} host.bruder.com.br:/var/www/livewire-rust-example/database/
 
 # on the host: create .env (below), then
 ./bin/app migrate:fresh --force && ./bin/app db:seed --force
