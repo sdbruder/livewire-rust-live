@@ -686,3 +686,30 @@ async fn an_island_answer_carries_its_fragment_and_not_the_markup(app: Applicati
     assert!(fragment.contains("data-count>1"), "the fragment holds the new state: {fragment}");
     assert!(!fragment.contains("data-tick"), "the button is outside the island: {fragment}");
 }
+
+#[laravel::test]
+async fn a_page_component_renders_the_whole_document(app: Application) {
+    let response = app.get("/livewire/page-demo").await;
+
+    response.assert_ok();
+
+    let html = response.text();
+    assert!(html.contains("<!DOCTYPE html>"), "the layout is part of the response");
+    assert!(html.contains("<h1>A page component</h1>"), "the component's own view renders");
+    assert!(html.contains("wire:snapshot"), "the page is a live component");
+    assert!(html.contains("livewire-styles") || html.contains("<style"), "the styles are present");
+
+    let page = parse(&html);
+    let clicked = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), json!([{"method": "click", "params": [], "metadata": {}}])))
+        .await;
+
+    clicked.assert_ok();
+    let snapshot: Value = serde_json::from_str(
+        clicked.json()["components"][0]["snapshot"].as_str().expect("a snapshot"),
+    )
+    .expect("valid JSON");
+    assert_eq!(snapshot["data"]["clicks"], json!(1), "the page is live");
+}

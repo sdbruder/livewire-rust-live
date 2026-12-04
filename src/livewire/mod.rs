@@ -2,5 +2,6 @@
 
 pub mod counter;
 pub mod deferred;
+pub mod page_demo;
 pub mod profile;
 pub mod ticker;

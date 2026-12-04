@@ -1,0 +1,16 @@
+{% extends "layouts.app" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block content %}
+    <h1>{{ title }}</h1>
+    <p class="muted">
+        This document is one component: no page template mounts it, and its view extends the layout.
+    </p>
+
+    <div class="card">
+        <h2>Live, like any component</h2>
+        <p>Clicks: <strong data-clicks>{{ clicks }}</strong></p>
+        <button type="button" wire:click="click" data-click>Click</button>
+    </div>
+{% endblock %}

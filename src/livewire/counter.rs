@@ -6,7 +6,7 @@ use livewire::{LivewireComponent, component};
 use serde_json::json;
 
 /// The policy that refuses [`Counter::secret`], and allows nothing else it is not asked about.
-pub async fn deny(_counter: &mut Counter) -> Result<bool, std::convert::Infallible> {
+pub async fn deny(_counter: &mut Counter) -> Result<bool, String> {
     Ok(false)
 }
 

@@ -22,6 +22,9 @@ pub fn configure() -> ApplicationBuilder {
                 components
                     .register::<crate::livewire::ticker::Ticker>("ticker")
                     .expect("the ticker component is registered once");
+                components
+                    .register::<crate::livewire::page_demo::PageDemo>("page-demo")
+                    .expect("the page component is registered once");
             }));
         })
         .with_migrations(laravel::db::migrations!("database/migrations"))
