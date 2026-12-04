@@ -316,7 +316,8 @@ async fn a_redirect_action_sends_no_markup(app: Application) {
 
     let component = &response.json()["components"][0];
     assert_eq!(component["effects"]["redirect"], json!("/posts"));
-    assert!(component.get("snapshot").is_none(), "a redirect renders no component");
+    assert!(component["effects"].get("html").is_none(), "a redirect renders no markup");
+    assert!(component.get("snapshot").is_some(), "the browser keeps the signed state");
 }
 
 #[laravel::test]
@@ -356,7 +357,11 @@ async fn a_renderless_action_returns_no_markup(app: Application) {
 
     let component = &response.json()["components"][0];
     assert_eq!(component["effects"]["skipRender"], json!(true));
-    assert!(component.get("snapshot").is_none());
+    assert!(component["effects"].get("html").is_none(), "no markup");
+    // The state changes even without a render, so the client still stores a snapshot.
+    let snapshot: Value =
+        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(snapshot["memo"]["name"], json!("counter"));
 }
 
 #[laravel::test]
@@ -574,7 +579,7 @@ async fn a_json_action_answers_with_its_value_and_no_markup(app: Application) {
         component["effects"].get("html").is_none(),
         "a JSON action renders nothing"
     );
-    assert!(component.get("snapshot").is_none(), "and sends no snapshot");
+    assert!(component.get("snapshot").is_some(), "and still sends the signed state");
 
     let page_snapshot: Value = serde_json::from_str(&page.snapshot).expect("valid JSON");
     assert_eq!(page_snapshot["memo"]["json"], json!(["report"]));
@@ -858,8 +863,8 @@ async fn an_island_answer_carries_its_fragment_and_not_the_markup(app: Applicati
         "the fragment holds the new state: {fragment}"
     );
     assert!(
-        !fragment.contains("data-tick"),
-        "the button is outside the island: {fragment}"
+        fragment.contains("data-tick"),
+        "the action lives inside the island, so the browser sends its context: {fragment}"
     );
 }
 

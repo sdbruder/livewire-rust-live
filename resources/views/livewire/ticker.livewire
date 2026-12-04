@@ -3,7 +3,6 @@
 
     @island(name: 'log')
         <p data-count>{{ count }}</p>
+        <button type="button" wire:click="tick" data-tick>Tick</button>
     @endisland
-
-    <button type="button" wire:click="tick" data-tick>Tick</button>
 </div>

@@ -58,6 +58,15 @@ pub fn configure() -> ApplicationBuilder {
                     components
                         .register::<crate::livewire::streamer::Streamer>("streamer")
                         .expect("the streamer is registered once");
+                    components
+                        .register::<crate::livewire::lab::LabPage>("lab-page")
+                        .expect("the lab page is registered once");
+                    components
+                        .register::<crate::livewire::lab::LabEffects>("lab-effects")
+                        .expect("the effects demo is registered once");
+                    components
+                        .register::<crate::livewire::lab::LabTeleport>("lab-teleport")
+                        .expect("the teleport demo is registered once");
                     components.persistent(crate::livewire::guard::PausedUpdates);
                 },
             ));

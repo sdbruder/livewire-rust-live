@@ -116,7 +116,7 @@ impl Counter {
 
     /// Runs a little script in the browser, through the `xjs` effect.
     pub fn celebrate(&mut self, context: &mut ComponentContext) {
-        context.add_effect("xjs", json!(format!("window.__counterCelebrated = {}", self.count)));
+        context.xjs(format!("window.__counterCelebrated = {}", self.count));
     }
 
     /// Leaves the page, which the browser follows without rendering the component again.

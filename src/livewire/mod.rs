@@ -2,6 +2,7 @@
 
 pub mod counter;
 pub mod guard;
+pub mod lab;
 pub mod deferred;
 pub mod nested;
 pub mod page_demo;

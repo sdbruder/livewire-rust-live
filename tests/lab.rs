@@ -1,0 +1,260 @@
+//! The feature lab: one page, one test per mechanism it shows.
+
+use laravel::Application;
+use laravel::testing::prelude::*;
+use serde_json::{Value, json};
+
+/// One component of the lab page: its snapshot, and what the page said about the update endpoint.
+struct Page {
+    update_uri: String,
+    token: String,
+}
+
+fn attribute(html: &str, name: &str) -> Option<String> {
+    let needle = format!("{name}=\"");
+    let start = html.find(&needle)? + needle.len();
+    let rest = &html[start..];
+
+    Some(rest[..rest.find('"')?].to_owned())
+}
+
+fn unescape(value: &str) -> String {
+    value
+        .replace("&quot;", "\"")
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&#39;", "'")
+}
+
+/// Parses the lab page once and finds every component snapshot by its name.
+fn lab(html: &str) -> (Page, Vec<(String, Value)>) {
+    let page = Page {
+        update_uri: attribute(html, "data-update-uri").expect("the page names the update endpoint"),
+        token: attribute(html, "content").filter(|_| html.contains("csrf-token")).unwrap_or_default(),
+    };
+
+    let mut components = Vec::new();
+    let mut rest = html;
+
+    while let Some(start) = rest.find("wire:snapshot=\"") {
+        rest = &rest[start + "wire:snapshot=\"".len()..];
+        let end = rest.find('"').expect("the attribute ends");
+        let snapshot: Value =
+            serde_json::from_str(&unescape(&rest[..end])).expect("a snapshot is JSON");
+        let name = snapshot["memo"]["name"].as_str().unwrap_or_default().to_owned();
+        components.push((name, snapshot));
+        rest = &rest[end..];
+    }
+
+    (page, components)
+}
+
+/// One component's snapshot from the parsed page.
+fn snapshot_of(components: &[(String, Value)], name: &str) -> Value {
+    components
+        .iter()
+        .find(|(component, _)| component == name)
+        .map(|(_, snapshot)| snapshot.clone())
+        .unwrap_or_else(|| panic!("the page mounts {name}"))
+}
+
+fn update(page: &Page, snapshot: &Value, calls: Value) -> Value {
+    json!({
+        "_token": page.token,
+        "components": [{
+            "snapshot": snapshot.to_string(),
+            "updates": {},
+            "calls": calls,
+        }],
+    })
+}
+
+fn call(method: &str) -> Value {
+    json!([{"method": method, "params": [], "metadata": {}}])
+}
+
+#[laravel::test]
+async fn the_lab_page_mounts_every_point(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+
+    assert_eq!(html.matches("data-point=\"").count(), 15, "every point has a section");
+    for name in ["lab-page", "counter", "profile", "lab-effects", "nested-wrapper", "deferred", "ticker", "lab-teleport", "post-card", "upload", "streamer"] {
+        assert!(html.contains(&format!("wire:name=\"{name}\"")), "{name} is mounted");
+    }
+    assert!(html.contains("data-link-posts"), "the pagination section links its page");
+    assert!(html.contains("data-link-page"), "and so does the page component's");
+    assert!(html.contains("data-link-guard"), "and the guarded page's");
+}
+
+#[laravel::test]
+async fn the_effects_demo_answers_in_each_shape(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let effects = snapshot_of(&components, "lab-effects");
+
+    // New markup.
+    let bumped = app.post(&page.update_uri).header("x-livewire", "1").json(update(&page, &effects, call("bump"))).await;
+    bumped.assert_ok();
+    let body = bumped.json();
+    let component = &body["components"][0];
+    assert!(component["effects"]["html"].is_string(), "a rendered answer carries markup");
+    assert!(component["effects"]["html"].as_str().unwrap().contains("data-effects-count>2<"), "the count moved");
+    let after = serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+
+    // A JSON return: the value rides in `returns`, the markup still renders.
+    let reported = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &after, call("report")))
+        .await;
+    reported.assert_ok();
+    let body = reported.json();
+    let component = &body["components"][0];
+    assert_eq!(component["effects"]["returns"], json!([{"count": 2, "doubled": 4}]), "the JSON action's value");
+
+    // Renderless: no markup, and the state still moved.
+    let quiet = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &after, call("quietly")))
+        .await;
+    quiet.assert_ok();
+    let body = quiet.json();
+    let component = &body["components"][0];
+    let quiet_snapshot: Value =
+        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(quiet_snapshot["data"]["fired"], json!(1), "the action ran");
+
+    // The awaited body.
+    let slow = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &after, call("slow")))
+        .await;
+    slow.assert_ok();
+    let slow_body = slow.json();
+    let slow_snapshot: Value =
+        serde_json::from_str(slow_body["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(slow_snapshot["data"]["count"], json!(12), "the async body ran");
+    assert!(
+        slow_body["components"][0]["effects"]["html"].as_str().unwrap().contains("data-effects-count>12<"),
+        "and the answer rendered it"
+    );
+
+    // The evaluated statement.
+    let celebrated = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &after, call("celebrate")))
+        .await;
+    celebrated.assert_ok();
+    let effects = &celebrated.json()["components"][0]["effects"];
+    assert_eq!(
+        effects["xjs"],
+        json!([{"expression": "window.__labCelebrations = 2", "params": {}}]),
+        "the xjs effect is the list the client iterates"
+    );
+}
+
+#[laravel::test]
+async fn the_teleport_demo_moves_markup_and_keeps_its_fields(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let teleport = snapshot_of(&components, "lab-teleport");
+    assert!(teleport["data"]["kept"].is_string(), "the persisted field crosses the wire");
+
+    let opened = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &teleport, call("toggle")))
+        .await;
+    opened.assert_ok();
+    let html = opened.json()["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("the answer renders")
+        .to_owned();
+    assert!(html.contains("data-teleport-dialog"), "the dialog renders");
+    assert!(html.contains("x-teleport=\"body\""), "and it is a teleport of the body");
+
+    let after: Value =
+        serde_json::from_str(opened.json()["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(after["data"]["open"], json!(true), "it is open");
+
+    // Sending keeps what the persisted input held.
+    let sent = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(json!({
+            "_token": page.token,
+            "components": [{
+                "snapshot": after.to_string(),
+                "updates": {"draft": "hello"},
+                "calls": call("send"),
+            }],
+        }))
+        .await;
+    sent.assert_ok();
+    let html = sent.json()["components"][0]["effects"]["html"].as_str().unwrap().to_owned();
+    assert!(html.contains("hello"), "the sent value renders: {html}");
+}
+
+#[laravel::test]
+async fn the_lazy_component_renders_when_the_client_asks(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let carrier = snapshot_of(&components, "deferred");
+
+    assert!(html.contains("__lazyLoad"), "the placeholder asks the browser to load it");
+
+    let loaded = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &carrier, call("__lazyLoad")))
+        .await;
+
+    loaded.assert_ok();
+    let body = loaded.json();
+    let html = body["components"][0]["effects"]["html"].as_str().expect("the component renders").to_owned();
+    assert!(html.contains("Rendered on the second request"), "the real view arrived: {html}");
+}
+
+#[laravel::test]
+async fn the_island_marks_its_region_and_answers_its_action(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let ticker = snapshot_of(&components, "ticker");
+
+    // The markup carries the fragment pair the island client parses, and the action is inside it.
+    let markup = ticker["memo"]["name"].as_str().map(|_| html.clone()).unwrap_or_default();
+    assert!(markup.contains("FRAGMENT:type=island|name=log"), "the island markers exist");
+    assert!(markup.contains("ENDFRAGMENT:type=island|name=log"), "and close");
+    assert!(markup.contains("data-tick"), "the action lives inside the island");
+
+    // An action called from outside the island still answers with the component's markup.
+    let ticked = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &ticker, call("tick")))
+        .await;
+
+    ticked.assert_ok();
+    let effects = &ticked.json()["components"][0]["effects"];
+    assert!(effects["html"].as_str().unwrap().contains("data-count>1<"), "the island's state moved");
+}
+
+#[laravel::test]
+async fn the_guarded_page_refuses_an_update_carrying_the_header(app: Application) {
+    let html = app.get("/livewire/streamer").await.text();
+    let (page, components) = lab(&html);
+    let streamer = snapshot_of(&components, "streamer");
+
+    let paused = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .header("x-paused", "1")
+        .json(update(&page, &streamer, call("run")))
+        .await;
+
+    assert_eq!(paused.status(), 503, "the registered guard answers");
+}

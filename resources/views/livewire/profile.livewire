@@ -12,6 +12,12 @@
             Newsletter
         </label>
     </p>
+    <p>
+        <button type="button" wire:click="reject" data-reject>Reject the name</button>
+        {% if error("preferences.name") %}
+            <span data-profile-error style="color:#b91c1c">{{ error("preferences.name") }}</span>
+        {% endif %}
+    </p>
 
     <p data-summary>{{ preferences.name }}{% if preferences.newsletter %} — subscribed{% endif %}</p>
 </div>
