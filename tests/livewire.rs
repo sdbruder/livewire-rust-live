@@ -1546,3 +1546,51 @@ async fn an_update_from_another_origin_is_refused(app: Application) {
 
     allowed.assert_ok();
 }
+
+#[laravel::test]
+async fn a_guard_runs_on_the_updates_of_the_page_it_was_registered_for(app: Application) {
+    let page = parse(&app.get("/livewire/streamer").await.text());
+
+    let paused = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .header("x-paused", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "run", "params": [], "metadata": {}}]),
+        ))
+        .await;
+
+    assert_eq!(paused.status(), 503, "the guard answers for its own page");
+
+    let allowed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "run", "params": [], "metadata": {}}]),
+        ))
+        .await;
+
+    allowed.assert_ok();
+
+    // The guard names one page, so another page's update is untouched.
+    let counter = parse(&app.get("/livewire/counter").await.text());
+    let other = app
+        .post(&counter.update_uri)
+        .header("x-livewire", "1")
+        .header("x-paused", "1")
+        .json(update(
+            &counter,
+            &counter.snapshot,
+            json!({}),
+            json!([{"method": "increment", "params": [], "metadata": {}}]),
+        ))
+        .await;
+
+    other.assert_ok();
+}

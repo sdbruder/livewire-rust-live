@@ -44,6 +44,7 @@ pub fn configure() -> ApplicationBuilder {
                     components
                         .register::<crate::livewire::streamer::Streamer>("streamer")
                         .expect("the streamer is registered once");
+                    components.persistent(crate::livewire::guard::PausedUpdates);
                 },
             ));
         })
