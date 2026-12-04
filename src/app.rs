@@ -13,6 +13,9 @@ pub fn configure() -> ApplicationBuilder {
                 components
                     .register::<crate::livewire::counter::Counter>("counter")
                     .expect("the counter component is registered once");
+                components
+                    .register::<crate::livewire::profile::Profile>("profile")
+                    .expect("the profile component is registered once");
             }));
         })
         .with_migrations(laravel::db::migrations!("database/migrations"))

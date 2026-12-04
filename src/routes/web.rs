@@ -8,6 +8,7 @@ pub fn routes(route: &mut Router) {
     route.get("/posts/{post}", posts::show);
     route.get("/livewire/counter", livewire::counter);
     route.get("/livewire/counter-pair", livewire::counter_pair);
+    route.get("/livewire/profile", livewire::profile);
 
     route.fallback(async || laravel::abort(404));
 }

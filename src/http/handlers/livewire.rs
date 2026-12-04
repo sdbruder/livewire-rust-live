@@ -9,6 +9,11 @@ pub async fn counter() -> View {
 }
 
 /// Renders the same component twice, which proves a `@script` block runs once per page.
+/// Renders a component whose state is a form object.
+pub async fn profile() -> View {
+    view("livewire.profile-page", ())
+}
+
 pub async fn counter_pair() -> View {
     view("livewire.counter-pair", ())
 }

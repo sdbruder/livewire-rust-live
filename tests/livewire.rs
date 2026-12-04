@@ -556,3 +556,41 @@ async fn an_empty_post_list_does_not_break_the_component_route(app: Application)
     app.get("/livewire/counter").await.assert_ok();
     app.get("/posts").await.assert_ok();
 }
+
+#[laravel::test]
+async fn a_form_object_is_updated_through_its_paths(app: Application) {
+    let page = parse(&app.get("/livewire/profile").await.text());
+
+    let snapshot: Value = serde_json::from_str(&unescape(&page.snapshot)).expect("valid JSON");
+    assert_eq!(
+        snapshot["data"]["preferences"],
+        json!({ "name": "", "newsletter": false }),
+        "a form object crosses the wire as one plain object of its fields"
+    );
+
+    let response = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({ "preferences.name": "Ada", "preferences.newsletter": true }),
+            json!([]),
+        ))
+        .await;
+
+    response.assert_ok();
+
+    let body = response.json();
+    let component = &body["components"][0];
+    let html = component["effects"]["html"].as_str().unwrap_or_default();
+    // Morph markers wrap the `{% if %}`, so the summary is asserted in pieces.
+    let summary = html.split("data-summary").nth(1).unwrap_or_default();
+    assert!(summary.contains(">Ada"), "the name updated: {summary}");
+    assert!(summary.contains("— subscribed"), "the checkbox updated: {summary}");
+
+    let snapshot: Value =
+        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(snapshot["data"]["preferences"], json!({ "name": "Ada", "newsletter": true }));
+    assert_eq!(component["effects"]["returns"], json!([]), "no calls, no return slots");
+}
