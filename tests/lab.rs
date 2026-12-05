@@ -646,6 +646,7 @@ async fn a_child_mounted_by_an_update_announces_its_module(app: Application) {
     let markup = component["effects"]["html"].as_str().expect("the update renders");
 
     assert!(markup.contains("data-child"), "the late child mounted");
+    assert!(markup.contains("data-slot"), "its slotless view still renders");
 
     let modules = component["effects"]["childScriptModules"]
         .as_array()

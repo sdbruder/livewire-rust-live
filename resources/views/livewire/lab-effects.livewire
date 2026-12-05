@@ -23,9 +23,7 @@
     </p>
 
     {% if show_child %}
-        <livewire:nested-child :step="1" wire:key="late-child">
-            <em data-late-slot>late</em>
-        </livewire:nested-child>
+        <livewire:nested-child :step="1" wire:key="late-child" />
     {% endif %}
 
     <pre class="muted" data-effects-json x-text="report">no report yet</pre>
