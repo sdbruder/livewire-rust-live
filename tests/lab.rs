@@ -18,6 +18,22 @@ fn attribute(html: &str, name: &str) -> Option<String> {
     Some(rest[..rest.find('"')?].to_owned())
 }
 
+/// Every value of one attribute in the markup.
+fn attribute_values(html: &str, name: &str) -> Vec<String> {
+    let needle = format!("{name}=\"");
+    let mut values = Vec::new();
+    let mut rest = html;
+
+    while let Some(start) = rest.find(&needle) {
+        rest = &rest[start + needle.len()..];
+        let Some(end) = rest.find('"') else { break };
+        values.push(rest[..end].to_owned());
+        rest = &rest[end..];
+    }
+
+    values
+}
+
 fn unescape(value: &str) -> String {
     value
         .replace("&quot;", "\"")
@@ -654,4 +670,25 @@ async fn a_child_mounted_by_an_update_announces_its_module(app: Application) {
     assert_eq!(modules.len(), 1);
     assert_eq!(modules[0]["name"], json!("nested-child"));
     assert!(modules[0]["hash"].is_number(), "the module carries its file hash");
+
+    // A child mounted by an update still runs its blocks: the scripts ride on its own effects, and
+    // the asset goes into the response-level object the client injects.
+    let child_scripts = attribute_values(markup, "wire:effects")
+        .into_iter()
+        .map(|value| {
+            serde_json::from_str::<Value>(&unescape(&value)).expect("the child effects are JSON")
+        })
+        .find_map(|effect| {
+            effect["scripts"]["nested-child:script:0"]
+                .as_str()
+                .map(str::to_owned)
+        })
+        .expect("the child carries its script effect");
+    assert!(child_scripts.contains("__nestedScripts"), "{child_scripts}");
+
+    let assets = body["assets"].as_object().expect("the response carries an assets object");
+    let asset = assets["nested-child:assets:0"]
+        .as_str()
+        .expect("the child's asset is in the response");
+    assert!(asset.contains("__nestedAssets"), "{asset}");
 }

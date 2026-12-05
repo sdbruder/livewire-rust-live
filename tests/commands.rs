@@ -188,3 +188,69 @@ async fn livewire_convert_moves_a_component_between_its_two_forms(app: Applicati
     );
     assert!(!view.exists(), "the view is gone");
 }
+
+#[laravel::test]
+async fn livewire_form_writes_a_form_object(app: Application) {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let path = directory.path();
+
+    app.command(&format!("livewire:form SampleForm --path {}", path.display()))
+        .await
+        .assert_successful()
+        .assert_output_contains("created");
+
+    let module = path.join("src/livewire/forms/sample_form.rs");
+    let source = std::fs::read_to_string(&module).expect("the form was written");
+    assert!(source.contains("pub struct SampleForm"));
+    assert!(source.contains("#[derive(Default, LivewireComponent)]"));
+    assert!(source.contains("#[livewire(inline = \"<div></div>\")]"));
+
+    // A second run refuses to replace it without --force.
+    app.command(&format!("livewire:form SampleForm --path {}", path.display()))
+        .await
+        .assert_exit_code(1)
+        .assert_error_output_contains("--force");
+
+    app.command(&format!(
+        "livewire:form SampleForm --force --path {}",
+        path.display()
+    ))
+    .await
+    .assert_successful();
+}
+
+#[laravel::test]
+async fn livewire_form_keeps_a_subdirectory_and_a_published_stub(app: Application) {
+    let directory = tempfile::tempdir().expect("a temporary directory");
+    let path = directory.path();
+
+    app.command(&format!("livewire:form Auth/SampleForm --path {}", path.display()))
+        .await
+        .assert_successful();
+
+    let nested = path.join("src/livewire/forms/auth/sample_form.rs");
+    assert!(
+        std::fs::read_to_string(&nested).expect("the nested form was written").contains("pub struct SampleForm")
+    );
+
+    // A published stub is filled in instead of the built-in one.
+    let stubs = path.join("stubs/livewire");
+    std::fs::create_dir_all(&stubs).expect("the stubs directory");
+    std::fs::write(
+        stubs.join("form.rs.stub"),
+        "//! published Dummy dummy\nuse livewire::LivewireComponent;\n#[derive(Default, LivewireComponent)]\n#[livewire(inline = \"<div></div>\")]\npub struct Dummy {}\n",
+    )
+    .expect("the stub");
+
+    app.command(&format!(
+        "livewire:form PublishedForm --path {}",
+        path.display()
+    ))
+    .await
+    .assert_successful();
+
+    let published = std::fs::read_to_string(path.join("src/livewire/forms/published_form.rs"))
+        .expect("the published form was written");
+    assert!(published.contains("pub struct PublishedForm"), "{published}");
+    assert!(published.contains("published PublishedForm published-form"), "{published}");
+}

@@ -2438,8 +2438,6 @@ checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 [[package]]
 name = "livewire-rust"
 version = "0.1.11"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87507b2fa4bdb3dd5f9eb1b0832ad741c46fbb22aea5bf038813a8dcc4dd0113"
 dependencies = [
  "async-trait",
  "base64 0.23.1",
@@ -2465,8 +2463,6 @@ dependencies = [
 [[package]]
 name = "livewire-rust-macros"
 version = "0.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fe13ff86943d64fa8eac2cb8ab56efc67c96018a9abdf4a289e18988b9284c82"
 dependencies = [
  "proc-macro2",
  "quote",

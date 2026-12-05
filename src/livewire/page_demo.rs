@@ -13,7 +13,7 @@ pub struct PageDemo {
     pub clicks: i64,
 }
 
-#[component]
+#[component(title = "A page component")]
 impl PageDemo {
     /// Sets the heading the route passed.
     pub fn mount(&mut self, title: Option<String>) {

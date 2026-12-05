@@ -155,10 +155,12 @@
     </section>
 
     <section data-point="14">
-        <h2>14 · Scripts and assets run once per type</h2>
+        <h2>14 · Script and asset effects</h2>
         <p class="muted">
-            Two counters of the same type share one <code>&#64;script</code> and one <code>&#64;assets</code>
-            run. <code>window.__counterScripts</code> counts the runs, and it stays at one.
+            Each counter runs its <code>&#64;script</code> block once, so
+            <code>window.__counterScripts</code> counts the instances (three here). The
+            <code>&#64;assets</code> block is injected once for the page, so
+            <code>window.__labAssets</code> stays at one.
         </p>
         <div style="display:flex;gap:1rem;flex-wrap:wrap">
             <livewire:counter :count="10" wire:key="lab-script-a" />

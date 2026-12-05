@@ -17,7 +17,7 @@ pub struct LabPage {
     pub mounts: u32,
 }
 
-#[component]
+#[component(title = "Feature lab")]
 impl LabPage {
     pub fn mount(&mut self) {
         self.mounts += 1;
