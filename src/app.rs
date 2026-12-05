@@ -97,6 +97,10 @@ pub fn configure() -> ApplicationBuilder {
                 web.prepend(laravel::http::middleware::SecurityHeaders)
                     .append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
+            })
+            // The API group is outside the web group, so it needs the headers named again.
+            .api(|api| {
+                api.prepend(laravel::http::middleware::SecurityHeaders);
             });
         })
 }

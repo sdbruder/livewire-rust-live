@@ -370,3 +370,12 @@ async fn a_page_component_answers_updates_with_its_fragment(app: Application) {
     assert!(!markup.contains("<html"), "never a document");
     assert!(markup.contains("data-clicks>1<"), "the state moved: {markup}");
 }
+
+#[laravel::test]
+async fn an_embedded_example_allows_only_the_documentation_to_frame_it(app: Application) {
+    app.get("/examples/counter")
+        .await
+        .assert_ok()
+        .assert_header_missing("x-frame-options")
+        .assert_header_contains("content-security-policy", "frame-ancestors https://localdev.it");
+}
