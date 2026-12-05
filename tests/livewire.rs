@@ -646,18 +646,27 @@ async fn a_script_block_runs_once_even_with_two_components_of_one_type(app: Appl
 
 #[laravel::test]
 async fn a_component_module_is_served_from_its_encoded_url(app: Application) {
-    let page = parse(&app.get("/livewire/counter").await.text());
+    let html = app.get("/livewire/counter").await.text();
+    let page = parse(&html);
     let prefix = page.update_uri.trim_end_matches("/update");
+
+    // Mounting announces both modules, with the hash the browser appends for cache busting.
+    assert!(html.contains("styleModule"), "the stylesheet is announced");
+    assert!(html.contains("scriptModule"), "the script is announced");
 
     let script = app.get(format!("{prefix}/js/counter.js")).await;
     script.assert_ok();
     script.assert_header("content-type", "application/javascript; charset=utf-8");
-    assert!(script.text().contains("component.doubled"));
+    assert!(script.text().contains("export function run"));
 
     let style = app.get(format!("{prefix}/css/counter.css")).await;
     style.assert_ok();
     style.assert_header("content-type", "text/css; charset=utf-8");
-    assert!(style.text().contains("tabular-nums"));
+    assert!(style.text().contains("tabular-nums"), "the file is served");
+    assert!(
+        style.text().contains(r#"[wire\:name="counter"]"#),
+        "a component's stylesheet is scoped to its element"
+    );
 
     // A component without a module, a name that would escape, and a wrong extension are all 404s.
     app.get(format!("{prefix}/js/missing-component.js"))
@@ -687,7 +696,8 @@ async fn the_update_endpoint_hides_itself_from_other_clients(app: Application) {
 
 #[laravel::test]
 async fn the_runtime_is_served_from_the_application_prefix(app: Application) {
-    let page = parse(&app.get("/livewire/counter").await.text());
+    let html = app.get("/livewire/counter").await.text();
+    let page = parse(&html);
     let prefix = page.update_uri.trim_end_matches("/update");
 
     let response = app.get(format!("{prefix}/livewire.min.js")).await;

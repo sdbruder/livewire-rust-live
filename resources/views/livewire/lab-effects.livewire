@@ -19,7 +19,14 @@
         <button type="button" wire:click="quietly" data-effects-quietly>Renderless</button>
         <button type="button" wire:click="slow" data-effects-slow>Awaited body</button>
         <button type="button" wire:click="celebrate" data-effects-celebrate>xjs evaluation</button>
+        <button type="button" wire:click="mount_child" data-effects-show-child>Mount a child</button>
     </p>
+
+    {% if show_child %}
+        <livewire:nested-child :step="1" wire:key="late-child">
+            <em data-late-slot>late</em>
+        </livewire:nested-child>
+    {% endif %}
 
     <pre class="muted" data-effects-json x-text="report">no report yet</pre>
 

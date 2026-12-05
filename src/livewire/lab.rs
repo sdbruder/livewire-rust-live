@@ -33,6 +33,8 @@ pub struct LabEffects {
     pub count: i64,
     /// How many of the silent actions ran, so a renderless call is still visible afterwards.
     pub fired: u32,
+    /// Whether the late child, which ships its own module, has been mounted.
+    pub show_child: bool,
 }
 
 #[component]
@@ -44,6 +46,11 @@ impl LabEffects {
     /// Answers with new markup.
     pub fn bump(&mut self) {
         self.count += 1;
+    }
+
+    /// Mounts a child during an update, so its script module is announced as `childScriptModules`.
+    pub fn mount_child(&mut self) {
+        self.show_child = true;
     }
 
     /// Answers with JSON instead: the browser's `$wire.report()` resolves to this value.

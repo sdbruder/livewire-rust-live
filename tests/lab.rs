@@ -627,3 +627,30 @@ async fn a_bound_child_accepts_its_own_update(app: Application) {
     eprintln!("BOUND status={} body={}", answered.status(), answered.text().chars().take(300).collect::<String>());
     answered.assert_ok();
 }
+
+#[laravel::test]
+async fn a_child_mounted_by_an_update_announces_its_module(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let effects = snapshot_of(&components, "lab-effects");
+
+    let answer = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &effects, call("mount_child")))
+        .await;
+
+    answer.assert_status(200);
+    let body = answer.json();
+    let component = &body["components"][0];
+    let markup = component["effects"]["html"].as_str().expect("the update renders");
+
+    assert!(markup.contains("data-child"), "the late child mounted");
+
+    let modules = component["effects"]["childScriptModules"]
+        .as_array()
+        .expect("the mounted child's module is announced");
+    assert_eq!(modules.len(), 1);
+    assert_eq!(modules[0]["name"], json!("nested-child"));
+    assert!(modules[0]["hash"].is_number(), "the module carries its file hash");
+}
