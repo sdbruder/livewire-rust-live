@@ -1,8 +1,8 @@
 //! A component that streams lines into its own markup while its action runs.
 
 use livewire::LivewireComponent;
-use livewire::component::ComponentContext;
 use livewire::component;
+use livewire::component::ComponentContext;
 
 /// Streams three lines, one frame each, when its action runs.
 #[derive(Default, LivewireComponent)]

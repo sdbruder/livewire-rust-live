@@ -43,9 +43,8 @@ pub fn register(environment: &mut Environment<'static>) {
 
 /// One highlighted block, read from `resources/lab/<name>`.
 fn block(language: &str, name: &str) -> String {
-    let source = std::fs::read_to_string(format!("resources/lab/{name}")).unwrap_or_else(|error| {
-        format!("missing snippet resources/lab/{name}: {error}")
-    });
+    let source = std::fs::read_to_string(format!("resources/lab/{name}"))
+        .unwrap_or_else(|error| format!("missing snippet resources/lab/{name}: {error}"));
 
     html(language, source.trim_end())
 }
@@ -72,7 +71,9 @@ fn scheme_block(class: &str, language: &str, source: &str, theme: &Theme) -> Str
 
     for line in LinesWithEndings::from(source) {
         match highlighter.highlight_line(line, &SYNTAXES) {
-            Ok(ranges) => markup.push_str(&styled_line_to_highlighted_html(&ranges, IncludeBackground::No).unwrap_or_default()),
+            Ok(ranges) => {
+                markup.push_str(&styled_line_to_highlighted_html(&ranges, IncludeBackground::No).unwrap_or_default())
+            }
             Err(_) => markup.push_str(&escape(line)),
         }
     }
@@ -94,7 +95,10 @@ mod tests {
     fn a_rust_snippet_gains_colour_but_no_script() {
         let markup = html("rust", "pub fn mount(&mut self) {\n    self.count = 1;\n}");
 
-        assert!(markup.starts_with("<div class=\"snippet\"><pre class=\"snippet-light\"><code>"), "{markup}");
+        assert!(
+            markup.starts_with("<div class=\"snippet\"><pre class=\"snippet-light\"><code>"),
+            "{markup}"
+        );
         assert!(markup.contains("snippet-dark"), "the dark scheme has its own block");
         assert!(markup.contains("style=\"color:"), "the tokens carry colours: {markup}");
         assert!(!markup.contains("<script"), "no script ships with a snippet");

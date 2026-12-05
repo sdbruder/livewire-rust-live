@@ -2,8 +2,8 @@
 
 use laravel::prelude::*;
 use laravel::routing::Params;
-use serde_json::json;
 use laravel::view::View;
+use serde_json::json;
 
 /// Renders the counter page, which embeds the `counter` component.
 pub async fn counter() -> View {

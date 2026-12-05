@@ -102,15 +102,17 @@ pub fn configure() -> ApplicationBuilder {
             middleware.trust_proxies(["127.0.0.1", "::1"]);
             // `SecurityHeaders` sends X-Frame-Options; it moves into the web group so the
             // documentation's embedded examples can opt out and allow exactly one parent origin.
-            middleware.remove::<laravel::http::middleware::SecurityHeaders>().web(|web| {
-                web.prepend(laravel::http::middleware::SecurityHeaders)
-                    .append(inertia::middleware(HandleInertiaRequests))
-                    .append(example_middleware);
-            })
-            // The API group is outside the web group, so it needs the headers named again.
-            .api(|api| {
-                api.prepend(laravel::http::middleware::SecurityHeaders);
-            });
+            middleware
+                .remove::<laravel::http::middleware::SecurityHeaders>()
+                .web(|web| {
+                    web.prepend(laravel::http::middleware::SecurityHeaders)
+                        .append(inertia::middleware(HandleInertiaRequests))
+                        .append(example_middleware);
+                })
+                // The API group is outside the web group, so it needs the headers named again.
+                .api(|api| {
+                    api.prepend(laravel::http::middleware::SecurityHeaders);
+                });
         })
 }
 

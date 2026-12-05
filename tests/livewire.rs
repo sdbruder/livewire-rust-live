@@ -316,8 +316,14 @@ async fn a_redirect_action_sends_no_markup(app: Application) {
 
     let component = &response.json()["components"][0];
     assert_eq!(component["effects"]["redirect"], json!("/"));
-    assert!(component["effects"].get("html").is_none(), "a redirect renders no markup");
-    assert!(component.get("snapshot").is_some(), "the browser keeps the signed state");
+    assert!(
+        component["effects"].get("html").is_none(),
+        "a redirect renders no markup"
+    );
+    assert!(
+        component.get("snapshot").is_some(),
+        "the browser keeps the signed state"
+    );
 }
 
 #[laravel::test]
@@ -591,7 +597,10 @@ async fn the_snapshot_lists_the_async_actions_and_the_isolation(app: Application
     let snapshot: Value = serde_json::from_str(&page.snapshot).expect("valid JSON");
 
     assert_eq!(snapshot["memo"]["isolate"], json!(true));
-    assert_eq!(snapshot["memo"]["async"], json!(["refresh_later", "report", "report_validated"]));
+    assert_eq!(
+        snapshot["memo"]["async"],
+        json!(["refresh_later", "report", "report_validated"])
+    );
 }
 
 #[laravel::test]
@@ -1355,7 +1364,10 @@ async fn an_upload_goes_through_a_signed_url(app: Application) {
     assert_eq!(stored.status(), 200, "the upload is accepted: {}", stored.text());
     let paths: Value = serde_json::from_str(&stored.text()).expect("paths");
     let path = paths["paths"][0].as_str().expect("a path").to_owned();
-    assert!(path.starts_with("livewire-file:"), "the answer names the temporary file: {path}");
+    assert!(
+        path.starts_with("livewire-file:"),
+        "the answer names the temporary file: {path}"
+    );
 
     // Naming that file back writes the component's field.
     let finished = app
@@ -1374,7 +1386,11 @@ async fn an_upload_goes_through_a_signed_url(app: Application) {
     let snapshot: Value =
         serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
 
-    assert_eq!(snapshot["data"]["photo"], json!(path), "the field holds the temporary file");
+    assert_eq!(
+        snapshot["data"]["photo"],
+        json!(path),
+        "the field holds the temporary file"
+    );
     assert!(
         body["components"][0]["effects"]["html"]
             .as_str()
@@ -1420,7 +1436,12 @@ async fn an_upload_past_the_configured_size_is_refused(app: Application) {
         .body(multipart)
         .await;
 
-    assert_eq!(refused.status(), 422, "the file is refused before it is stored: {}", refused.text());
+    assert_eq!(
+        refused.status(),
+        422,
+        "the file is refused before it is stored: {}",
+        refused.text()
+    );
     assert!(
         refused.text().contains("kilobytes"),
         "the answer names the limit: {}",
@@ -1481,7 +1502,11 @@ async fn only_a_previewable_file_can_be_previewed(app: Application) {
 
     let shown = app.get(&format!("{prefix}/preview-file/{picture}")).await;
     assert_eq!(shown.status(), 200, "a png may be previewed");
-    assert_eq!(shown.header("content-type"), Some("image/png"), "it is served with its own type");
+    assert_eq!(
+        shown.header("content-type"),
+        Some("image/png"),
+        "it is served with its own type"
+    );
 
     let refused = app.get(&format!("{prefix}/preview-file/{text}")).await;
     assert_eq!(refused.status(), 403, "a text file is not previewable");
@@ -1513,7 +1538,10 @@ async fn a_streamed_answer_carries_its_frames_before_the_payload(app: Applicatio
     assert_eq!(streamed.header("x-livewire-stream"), Some("true"));
 
     let body = streamed.text();
-    assert!(body.starts_with(r#"{"stream":true"#), "the frames come first: {body:.80}");
+    assert!(
+        body.starts_with(r#"{"stream":true"#),
+        "the frames come first: {body:.80}"
+    );
     assert_eq!(body.matches(r#""endStream":true"#).count(), 3, "one frame per line");
 
     // The payload a plain answer would have sent follows the frames.
@@ -1531,9 +1559,15 @@ async fn an_update_from_another_origin_is_refused(app: Application) {
     let page = parse(&html);
 
     let snapshot: Value = serde_json::from_str(&unescape(&page.snapshot)).expect("valid JSON");
-    assert_eq!(snapshot["memo"]["path"], "/livewire/counter", "the page's path is recorded");
+    assert_eq!(
+        snapshot["memo"]["path"], "/livewire/counter",
+        "the page's path is recorded"
+    );
     assert_eq!(snapshot["memo"]["method"], "GET");
-    assert!(snapshot["memo"]["origin"].is_string(), "and the origin it was rendered on");
+    assert!(
+        snapshot["memo"]["origin"].is_string(),
+        "and the origin it was rendered on"
+    );
 
     let stolen = app
         .post(&page.update_uri)
@@ -1616,7 +1650,10 @@ async fn a_page_a_post_renders_records_its_route_context(app: Application) {
     let page = parse(&app.post("/livewire/counter").await.text());
     let snapshot: Value = serde_json::from_str(&unescape(&page.snapshot)).expect("valid JSON");
 
-    assert_eq!(snapshot["memo"]["method"], "POST", "the page's method is what rendered it");
+    assert_eq!(
+        snapshot["memo"]["method"], "POST",
+        "the page's method is what rendered it"
+    );
     assert_eq!(snapshot["memo"]["path"], "/livewire/counter");
 
     let refused = app
@@ -1651,7 +1688,11 @@ async fn the_upload_endpoint_is_throttled_as_configured(app: Application) {
         60,
         "the first sixty reach the endpoint"
     );
-    assert_eq!(statuses.last().copied().map(|status| status.as_u16()), Some(429), "the sixty-first is throttled");
+    assert_eq!(
+        statuses.last().copied().map(|status| status.as_u16()),
+        Some(429),
+        "the sixty-first is throttled"
+    );
 }
 
 #[laravel::test]

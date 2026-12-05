@@ -31,7 +31,9 @@ fn unescape(value: &str) -> String {
 fn lab(html: &str) -> (Page, Vec<(String, Value)>) {
     let page = Page {
         update_uri: attribute(html, "data-update-uri").expect("the page names the update endpoint"),
-        token: attribute(html, "content").filter(|_| html.contains("csrf-token")).unwrap_or_default(),
+        token: attribute(html, "content")
+            .filter(|_| html.contains("csrf-token"))
+            .unwrap_or_default(),
     };
 
     let mut components = Vec::new();
@@ -40,8 +42,7 @@ fn lab(html: &str) -> (Page, Vec<(String, Value)>) {
     while let Some(start) = rest.find("wire:snapshot=\"") {
         rest = &rest[start + "wire:snapshot=\"".len()..];
         let end = rest.find('"').expect("the attribute ends");
-        let snapshot: Value =
-            serde_json::from_str(&unescape(&rest[..end])).expect("a snapshot is JSON");
+        let snapshot: Value = serde_json::from_str(&unescape(&rest[..end])).expect("a snapshot is JSON");
         let name = snapshot["memo"]["name"].as_str().unwrap_or_default().to_owned();
         components.push((name, snapshot));
         rest = &rest[end..];
@@ -79,9 +80,18 @@ async fn the_lab_shows_the_code_behind_each_section(app: Application) {
     let html = app.get("/").await.text();
 
     assert_eq!(html.matches("class=\"snippet\"").count(), 15, "one block per section");
-    assert!(html.contains("style=\"color:"), "the blocks are highlighted: no script ships for it");
-    assert!(html.contains("#[derive(Default, LivewireComponent)]"), "the first block is the struct");
-    assert!(!html.contains("<script>window.hljs"), "no highlighter script is included");
+    assert!(
+        html.contains("style=\"color:"),
+        "the blocks are highlighted: no script ships for it"
+    );
+    assert!(
+        html.contains("#[derive(Default, LivewireComponent)]"),
+        "the first block is the struct"
+    );
+    assert!(
+        !html.contains("<script>window.hljs"),
+        "no highlighter script is included"
+    );
 }
 
 #[laravel::test]
@@ -89,10 +99,25 @@ async fn the_lab_page_mounts_every_point(app: Application) {
     let html = app.get("/livewire/lab").await.text();
 
     assert_eq!(html.matches("data-point=\"").count(), 15, "every point has a section");
-    for name in ["lab-page", "counter", "profile", "lab-effects", "nested-wrapper", "deferred", "ticker", "lab-teleport", "post-card", "upload", "streamer"] {
+    for name in [
+        "lab-page",
+        "counter",
+        "profile",
+        "lab-effects",
+        "nested-wrapper",
+        "deferred",
+        "ticker",
+        "lab-teleport",
+        "post-card",
+        "upload",
+        "streamer",
+    ] {
         assert!(html.contains(&format!("wire:name=\"{name}\"")), "{name} is mounted");
     }
-    assert!(html.contains("data-link-posts"), "the pagination section links its page");
+    assert!(
+        html.contains("data-link-posts"),
+        "the pagination section links its page"
+    );
     assert!(html.contains("data-link-page"), "and so does the page component's");
     assert!(html.contains("data-link-guard"), "and the guarded page's");
 }
@@ -104,12 +129,25 @@ async fn the_effects_demo_answers_in_each_shape(app: Application) {
     let effects = snapshot_of(&components, "lab-effects");
 
     // New markup.
-    let bumped = app.post(&page.update_uri).header("x-livewire", "1").json(update(&page, &effects, call("bump"))).await;
+    let bumped = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &effects, call("bump")))
+        .await;
     bumped.assert_ok();
     let body = bumped.json();
     let component = &body["components"][0];
-    assert!(component["effects"]["html"].is_string(), "a rendered answer carries markup");
-    assert!(component["effects"]["html"].as_str().unwrap().contains("data-effects-count>2<"), "the count moved");
+    assert!(
+        component["effects"]["html"].is_string(),
+        "a rendered answer carries markup"
+    );
+    assert!(
+        component["effects"]["html"]
+            .as_str()
+            .unwrap()
+            .contains("data-effects-count>2<"),
+        "the count moved"
+    );
     let after = serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
 
     // A JSON return: the value rides in `returns`, the markup still renders.
@@ -121,7 +159,11 @@ async fn the_effects_demo_answers_in_each_shape(app: Application) {
     reported.assert_ok();
     let body = reported.json();
     let component = &body["components"][0];
-    assert_eq!(component["effects"]["returns"], json!([{"count": 2, "doubled": 4}]), "the JSON action's value");
+    assert_eq!(
+        component["effects"]["returns"],
+        json!([{"count": 2, "doubled": 4}]),
+        "the JSON action's value"
+    );
 
     // Renderless: no markup, and the state still moved.
     let quiet = app
@@ -148,7 +190,10 @@ async fn the_effects_demo_answers_in_each_shape(app: Application) {
         serde_json::from_str(slow_body["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
     assert_eq!(slow_snapshot["data"]["count"], json!(12), "the async body ran");
     assert!(
-        slow_body["components"][0]["effects"]["html"].as_str().unwrap().contains("data-effects-count>12<"),
+        slow_body["components"][0]["effects"]["html"]
+            .as_str()
+            .unwrap()
+            .contains("data-effects-count>12<"),
         "and the answer rendered it"
     );
 
@@ -172,7 +217,10 @@ async fn the_teleport_demo_moves_markup_and_keeps_its_fields(app: Application) {
     let html = app.get("/livewire/lab").await.text();
     let (page, components) = lab(&html);
     let teleport = snapshot_of(&components, "lab-teleport");
-    assert!(teleport["data"]["kept"].is_string(), "the persisted field crosses the wire");
+    assert!(
+        teleport["data"]["kept"].is_string(),
+        "the persisted field crosses the wire"
+    );
 
     let opened = app
         .post(&page.update_uri)
@@ -187,8 +235,8 @@ async fn the_teleport_demo_moves_markup_and_keeps_its_fields(app: Application) {
     assert!(html.contains("data-teleport-dialog"), "the dialog renders");
     assert!(html.contains("x-teleport=\"body\""), "and it is a teleport of the body");
 
-    let after: Value =
-        serde_json::from_str(opened.json()["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    let after: Value = serde_json::from_str(opened.json()["components"][0]["snapshot"].as_str().expect("a snapshot"))
+        .expect("valid JSON");
     assert_eq!(after["data"]["open"], json!(true), "it is open");
 
     // Sending keeps what the persisted input held.
@@ -205,7 +253,10 @@ async fn the_teleport_demo_moves_markup_and_keeps_its_fields(app: Application) {
         }))
         .await;
     sent.assert_ok();
-    let html = sent.json()["components"][0]["effects"]["html"].as_str().unwrap().to_owned();
+    let html = sent.json()["components"][0]["effects"]["html"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     assert!(html.contains("hello"), "the sent value renders: {html}");
 }
 
@@ -215,7 +266,10 @@ async fn the_lazy_component_renders_when_the_client_asks(app: Application) {
     let (page, components) = lab(&html);
     let carrier = snapshot_of(&components, "deferred");
 
-    assert!(html.contains("__lazyLoad"), "the placeholder asks the browser to load it");
+    assert!(
+        html.contains("__lazyLoad"),
+        "the placeholder asks the browser to load it"
+    );
 
     let loaded = app
         .post(&page.update_uri)
@@ -225,8 +279,14 @@ async fn the_lazy_component_renders_when_the_client_asks(app: Application) {
 
     loaded.assert_ok();
     let body = loaded.json();
-    let html = body["components"][0]["effects"]["html"].as_str().expect("the component renders").to_owned();
-    assert!(html.contains("Rendered on the second request"), "the real view arrived: {html}");
+    let html = body["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("the component renders")
+        .to_owned();
+    assert!(
+        html.contains("Rendered on the second request"),
+        "the real view arrived: {html}"
+    );
 }
 
 #[laravel::test]
@@ -236,8 +296,14 @@ async fn the_island_marks_its_region_and_answers_its_action(app: Application) {
     let ticker = snapshot_of(&components, "ticker");
 
     // The markup carries the fragment pair the island client parses, and the action is inside it.
-    let markup = ticker["memo"]["name"].as_str().map(|_| html.clone()).unwrap_or_default();
-    assert!(markup.contains("FRAGMENT:type=island|name=log"), "the island markers exist");
+    let markup = ticker["memo"]["name"]
+        .as_str()
+        .map(|_| html.clone())
+        .unwrap_or_default();
+    assert!(
+        markup.contains("FRAGMENT:type=island|name=log"),
+        "the island markers exist"
+    );
     assert!(markup.contains("ENDFRAGMENT:type=island|name=log"), "and close");
     assert!(markup.contains("data-tick"), "the action lives inside the island");
 
@@ -250,7 +316,10 @@ async fn the_island_marks_its_region_and_answers_its_action(app: Application) {
 
     ticked.assert_ok();
     let effects = &ticked.json()["components"][0]["effects"];
-    assert!(effects["html"].as_str().unwrap().contains("data-count>1<"), "the island's state moved");
+    assert!(
+        effects["html"].as_str().unwrap().contains("data-count>1<"),
+        "the island's state moved"
+    );
 }
 
 #[laravel::test]
@@ -309,9 +378,12 @@ async fn the_nested_child_keeps_answering_on_later_bumps(app: Application) {
 
     let body = first.json();
     // The batch answered the child first: it renders with the prop the parent had.
-    let child_after: Value =
-        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("the child's snapshot"))
-            .expect("valid JSON");
+    let child_after: Value = serde_json::from_str(
+        body["components"][0]["snapshot"]
+            .as_str()
+            .expect("the child's snapshot"),
+    )
+    .expect("valid JSON");
     let parent_after: Value =
         serde_json::from_str(body["components"][1]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
 
@@ -331,15 +403,29 @@ async fn the_nested_child_keeps_answering_on_later_bumps(app: Application) {
     let body = second.json();
 
     // The child keeps its slot, which it renders in its own answer...
-    let child_html = body["components"][0]["effects"]["html"].as_str().expect("the child renders");
-    assert!(child_html.contains("data-child-step"), "the child still renders: {child_html}");
-    assert!(child_html.contains("from the parent"), "and keeps the slot content: {child_html}");
+    let child_html = body["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("the child renders");
+    assert!(
+        child_html.contains("data-child-step"),
+        "the child still renders: {child_html}"
+    );
+    assert!(
+        child_html.contains("from the parent"),
+        "and keeps the slot content: {child_html}"
+    );
 
     // ...and the parent's answer stubs the child and sends its slot as a fragment.
     let parent_effects = &body["components"][1]["effects"];
-    assert!(parent_effects["slotFragments"].is_array(), "the slot travels as a fragment");
+    assert!(
+        parent_effects["slotFragments"].is_array(),
+        "the slot travels as a fragment"
+    );
     let parent_html = parent_effects["html"].as_str().expect("the parent renders again");
-    assert!(!parent_html.contains("data-child-step"), "the parent stubs the child: {parent_html}");
+    assert!(
+        !parent_html.contains("data-child-step"),
+        "the parent stubs the child: {parent_html}"
+    );
 }
 
 #[laravel::test]
@@ -366,7 +452,11 @@ async fn a_page_component_answers_updates_with_its_fragment(app: Application) {
 
     // A document morphed onto the page's <html> destroys head and body; the update must be the
     // fragment the layout wraps on the first request.
-    assert!(markup.starts_with("<div"), "the answer is a fragment: {}", &markup[..40.min(markup.len())]);
+    assert!(
+        markup.starts_with("<div"),
+        "the answer is a fragment: {}",
+        &markup[..40.min(markup.len())]
+    );
     assert!(!markup.contains("<html"), "never a document");
     assert!(markup.contains("data-clicks>1<"), "the state moved: {markup}");
 }
@@ -392,17 +482,28 @@ async fn a_failed_validation_feeds_the_error_helper_and_the_json_meta(app: Appli
     rendered.assert_ok();
     let body = rendered.json();
     let markup = body["components"][0]["effects"]["html"].as_str().expect("markup");
-    let snap: Value = serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("snapshot")).expect("json");
+    let snap: Value =
+        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("snapshot")).expect("json");
     assert!(snap["memo"]["errors"].is_object(), "memo errors: {}", snap["memo"]);
-    assert!(markup.contains("data-label-error"), "the template's error() sees the failure; markup: {markup}");
+    assert!(
+        markup.contains("data-label-error"),
+        "the template's error() sees the failure; markup: {markup}"
+    );
 
     let mut json_call = update(&page, &counter, call("report_validated"));
     json_call["components"][0]["updates"] = json!({ "label": "this label is far too long" });
-    let answered = app.post(&page.update_uri).header("x-livewire", "1").json(json_call).await;
+    let answered = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(json_call)
+        .await;
     answered.assert_ok();
     let body = answered.json();
     let errors = &body["components"][0]["effects"]["returnsMeta"]["0"]["errors"]["label"];
-    assert!(errors.as_array().is_some_and(|messages| !messages.is_empty()), "a JSON call answers in returnsMeta");
+    assert!(
+        errors.as_array().is_some_and(|messages| !messages.is_empty()),
+        "a JSON call answers in returnsMeta"
+    );
 }
 
 #[laravel::test]
@@ -411,8 +512,20 @@ async fn optional_and_list_references_fetch_their_rows(app: Application) {
     use laravel::model::create;
 
     let user = User::factory().create().await.expect("a user");
-    let first = create!(Post { user: &user, title: "Optional first", body: "Body" }).await.expect("a post");
-    let second = create!(Post { user: &user, title: "Optional second", body: "Body" }).await.expect("a post");
+    let first = create!(Post {
+        user: &user,
+        title: "Optional first",
+        body: "Body"
+    })
+    .await
+    .expect("a post");
+    let second = create!(Post {
+        user: &user,
+        title: "Optional second",
+        body: "Body"
+    })
+    .await
+    .expect("a post");
 
     let response = app.get("/livewire/model-shapes").await;
     let html = response.text();
@@ -423,23 +536,42 @@ async fn optional_and_list_references_fetch_their_rows(app: Application) {
         .post(&page.update_uri)
         .with_cookies_from(&response)
         .header("x-livewire", "1")
-        .json(update(&page, &shapes, json!([{"method": "choose", "params": [first.id], "metadata": {}}])))
+        .json(update(
+            &page,
+            &shapes,
+            json!([{"method": "choose", "params": [first.id], "metadata": {}}]),
+        ))
         .await;
     marked.assert_ok();
     let body = marked.json();
     let markup = body["components"][0]["effects"]["html"].as_str().expect("markup");
-    assert!(markup.contains("Optional first"), "the optional row is fetched before render: {markup}");
+    assert!(
+        markup.contains("Optional first"),
+        "the optional row is fetched before render: {markup}"
+    );
 
-    let after: Value = serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("snapshot")).expect("json");
+    let after: Value =
+        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("snapshot")).expect("json");
     let listed = app
         .post(&page.update_uri)
         .with_cookies_from(&response)
         .header("x-livewire", "1")
-        .json(update(&page, &after, json!([{"method": "load_pair", "params": [first.id, second.id], "metadata": {}}])))
+        .json(update(
+            &page,
+            &after,
+            json!([{"method": "load_pair", "params": [first.id, second.id], "metadata": {}}]),
+        ))
         .await;
     listed.assert_ok();
-    let markup = listed.json()["components"][0]["effects"]["html"].as_str().expect("markup").to_owned();
-    assert_eq!(markup.matches("data-many-title").count(), 2, "both rows are fetched and rendered");
+    let markup = listed.json()["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("markup")
+        .to_owned();
+    assert_eq!(
+        markup.matches("data-many-title").count(),
+        2,
+        "both rows are fetched and rendered"
+    );
 }
 
 #[laravel::test]
@@ -449,10 +581,19 @@ async fn a_modelable_child_takes_the_parent_value(app: Application) {
     let parent = snapshot_of(&components, "modelable");
     let child = snapshot_of(&components, "modelable-field");
 
-    assert!(html.contains("wire:model=\"$parent.name\""), "the parent writes the binding: {html}");
-    assert!(html.contains("x-modelable=\"$wire.value\""), "the child exposes its field");
-    assert!(html.contains("data-child-value>Ada"), "the mount seeds the child: {html}");
-    assert_eq!(child["memo"]["bindings"]["value"], json!("name"));
+    assert!(
+        html.contains("wire:model=\"$parent.name\""),
+        "the parent writes the binding: {html}"
+    );
+    assert!(
+        html.contains("x-modelable=\"$wire.value\""),
+        "the child exposes its field"
+    );
+    assert!(
+        html.contains("data-child-value>Ada"),
+        "the mount seeds the child: {html}"
+    );
+    assert_eq!(child["memo"]["bindings"]["name"], json!("value"));
     assert_eq!(child["memo"]["bindingsDirectives"]["wire:model"], json!("$parent.name"));
 
     // The parent changes the value on the server, and the child, in the same batch, ends with it.
@@ -466,6 +607,11 @@ async fn a_modelable_child_takes_the_parent_value(app: Application) {
     let answered = app.post(&page.update_uri).header("x-livewire", "1").json(both).await;
     answered.assert_ok();
     let body = answered.json();
-    let markup = body["components"][1]["effects"]["html"].as_str().expect("the child rendered");
-    assert!(markup.contains("from the server"), "the child honours the parent's value: {markup}");
+    let markup = body["components"][1]["effects"]["html"]
+        .as_str()
+        .expect("the child rendered");
+    assert!(
+        markup.contains("from the server"),
+        "the child honours the parent's value: {markup}"
+    );
 }
