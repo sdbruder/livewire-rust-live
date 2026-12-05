@@ -52,6 +52,12 @@ pub fn configure() -> ApplicationBuilder {
                         .register::<crate::livewire::post_list::PostList>("post-list")
                         .expect("the post list is registered once");
                     components
+                        .register::<crate::livewire::modelable::Modelable>("modelable")
+                        .expect("the modelable parent is registered once");
+                    components
+                        .register::<crate::livewire::modelable::ModelableField>("modelable-field")
+                        .expect("the modelable child is registered once");
+                    components
                         .register::<crate::livewire::model_shapes::ModelShapes>("model-shapes")
                         .expect("the model shapes are registered once");
                     components

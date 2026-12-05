@@ -441,3 +441,31 @@ async fn optional_and_list_references_fetch_their_rows(app: Application) {
     let markup = listed.json()["components"][0]["effects"]["html"].as_str().expect("markup").to_owned();
     assert_eq!(markup.matches("data-many-title").count(), 2, "both rows are fetched and rendered");
 }
+
+#[laravel::test]
+async fn a_modelable_child_takes_the_parent_value(app: Application) {
+    let html = app.get("/livewire/modelable").await.text();
+    let (page, components) = lab(&html);
+    let parent = snapshot_of(&components, "modelable");
+    let child = snapshot_of(&components, "modelable-field");
+
+    assert!(html.contains("wire:model=\"$parent.name\""), "the parent writes the binding: {html}");
+    assert!(html.contains("x-modelable=\"$wire.value\""), "the child exposes its field");
+    assert!(html.contains("data-child-value>Ada"), "the mount seeds the child: {html}");
+    assert_eq!(child["memo"]["bindings"]["value"], json!("name"));
+    assert_eq!(child["memo"]["bindingsDirectives"]["wire:model"], json!("$parent.name"));
+
+    // The parent changes the value on the server, and the child, in the same batch, ends with it.
+    let both = json!({
+        "_token": page.token,
+        "components": [
+            {"snapshot": parent.to_string(), "updates": {}, "calls": [{"method": "rename", "params": [], "metadata": {}}]},
+            {"snapshot": child.to_string(), "updates": {}, "calls": [{"method": "$commit", "params": [], "metadata": {}}]},
+        ],
+    });
+    let answered = app.post(&page.update_uri).header("x-livewire", "1").json(both).await;
+    answered.assert_ok();
+    let body = answered.json();
+    let markup = body["components"][1]["effects"]["html"].as_str().expect("the child rendered");
+    assert!(markup.contains("from the server"), "the child honours the parent's value: {markup}");
+}

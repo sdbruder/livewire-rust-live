@@ -21,6 +21,11 @@ pub async fn upload() -> View {
     view("livewire.upload-page", ())
 }
 
+/// Renders a parent whose value is bound to a child's modelable field.
+pub async fn modelable() -> View {
+    view("livewire.modelable-page", ())
+}
+
 /// Renders a component that holds an optional row and a list of rows by reference.
 pub async fn model_shapes() -> View {
     view("livewire.model-shapes-page", ())
