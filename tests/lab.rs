@@ -692,3 +692,31 @@ async fn a_child_mounted_by_an_update_announces_its_module(app: Application) {
         .expect("the child's asset is in the response");
     assert!(asset.contains("__nestedAssets"), "{asset}");
 }
+
+#[laravel::test]
+async fn a_render_does_not_resend_blocks_the_snapshot_already_ran(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let effects = snapshot_of(&components, "lab-effects");
+
+    let answer = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &effects, call("bump")))
+        .await;
+
+    answer.assert_status(200);
+    let body = answer.json();
+    let component = &body["components"][0];
+
+    assert!(
+        component["effects"].get("scripts").is_none(),
+        "the script block already ran on the page"
+    );
+    assert_eq!(body["assets"], json!({}), "the asset block is not sent twice");
+
+    let snapshot: Value =
+        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("JSON");
+    assert_eq!(snapshot["memo"]["scripts"], json!(["lab-effects:script:0"]));
+    assert_eq!(snapshot["memo"]["assets"], json!(["lab-effects:assets:0"]));
+}
