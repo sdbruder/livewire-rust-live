@@ -4,6 +4,7 @@ set -euo pipefail
 TARGET=${TARGET:-aarch64-unknown-linux-musl}
 PROFILE=${PROFILE:-release}
 BIN=${BIN:-laravel-rust}
+BASE_TARGET=${TARGET%%.[0-9]*}
 
 case "$PROFILE" in
   release)
@@ -30,9 +31,9 @@ if ! command -v zig >/dev/null 2>&1; then
   exit 1
 fi
 
-rustup target add "$TARGET" >/dev/null
+rustup target add "$BASE_TARGET" >/dev/null
 
-OUT="target/$TARGET/$PROFILE_DIR/$BIN"
+OUT="target/$BASE_TARGET/$PROFILE_DIR/$BIN"
 TIME_LOG=$(mktemp -t cross-build-linux-aarch64-time.XXXXXX)
 trap 'rm -f "$TIME_LOG"' EXIT
 
