@@ -1817,4 +1817,14 @@ async fn a_registered_gate_guards_an_action(app: Application) {
             .is_some_and(|html| html.contains("data-count>6<")),
         "the gate let the action run"
     );
+
+    // A name the registry does not hold fails closed, even when the request would pass a gate.
+    let missing = json!([{"method": "missing_gate", "params": [], "metadata": {}}]);
+    let unknown = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .header("x-open", "1")
+        .json(update(&page, &page.snapshot, json!({}), missing))
+        .await;
+    unknown.assert_status(403);
 }

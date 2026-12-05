@@ -151,6 +151,12 @@ impl Counter {
         self.count += 1;
     }
 
+    /// The action whose gate was never registered, which must refuse rather than open.
+    #[livewire(authorize(gate("counter-missing")))]
+    pub fn missing_gate(&mut self) {
+        self.count += 1;
+    }
+
     /// The action a policy refuses, which proves the authorization path.
     #[livewire(authorize(deny))]
     pub fn secret(&mut self) -> &'static str {
