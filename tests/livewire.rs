@@ -833,6 +833,10 @@ async fn a_lazy_component_renders_a_placeholder_then_its_view(app: Application) 
         html.contains(r#"wire:init="__lazyLoad""#),
         "the placeholder asks the browser to load the component"
     );
+    assert!(
+        html.contains("data-placeholder"),
+        "the configured placeholder view rendered: {html}"
+    );
     assert!(!html.contains("data-title"), "the first render leaves the view out");
 
     let snapshot: Value = serde_json::from_str(&unescape(&page.snapshot)).expect("valid JSON");
@@ -1219,7 +1223,7 @@ async fn a_component_pages_through_the_paginator(app: Application) -> laravel::R
             &page,
             &page.snapshot,
             json!({}),
-            json!([{"method": "next", "params": [], "metadata": {}}]),
+            json!([{"method": "nextPage", "params": [], "metadata": {}}]),
         ))
         .await;
 
@@ -1247,7 +1251,7 @@ async fn a_component_pages_through_the_paginator(app: Application) -> laravel::R
             &page,
             component["snapshot"].as_str().expect("a snapshot"),
             json!({}),
-            json!([{"method": "go", "params": [99], "metadata": {}}]),
+            json!([{"method": "gotoPage", "params": [99], "metadata": {}}]),
         ))
         .await;
     clamped.assert_ok();

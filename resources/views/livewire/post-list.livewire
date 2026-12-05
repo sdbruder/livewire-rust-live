@@ -8,8 +8,8 @@
     </ul>
 
     <p>
-        <button type="button" wire:click="previous" data-prev>Previous</button>
+        <button type="button" wire:click="previousPage" data-prev>Previous</button>
         <span class="muted" data-page>{{ page }} / {{ last_page }}</span>
-        <button type="button" wire:click="next" data-next>Next</button>
+        <button type="button" wire:click="nextPage" data-next>Next</button>
     </p>
 </div>

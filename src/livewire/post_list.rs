@@ -1,7 +1,6 @@
 //! A list that pages through posts with the framework's paginator.
 
 use laravel::Result;
-use livewire::LivewireComponent;
 use livewire::component;
 use serde::{Deserialize, Serialize};
 
@@ -32,28 +31,12 @@ pub struct PostList {
     pub last_page: i64,
 }
 
-#[component]
+#[component(paginate)]
 impl PostList {
     /// Keeps the page inside the pages that exist.
     pub fn mount(&mut self) {
         self.page = self.page.max(1);
         self.last_page = self.last_page.max(1);
-    }
-
-    /// Moves to `page`, clamped to the range that exists.
-    pub async fn go(&mut self, page: i64) {
-        self.page = page.clamp(1, self.last_page.max(1));
-        self.load().await.ok();
-    }
-
-    /// Moves to the next page, when there is one.
-    pub async fn next(&mut self) {
-        self.go(self.page + 1).await;
-    }
-
-    /// Moves to the previous page, when there is one.
-    pub async fn previous(&mut self) {
-        self.go(self.page - 1).await;
     }
 
     /// Fetches the current page from the database.
