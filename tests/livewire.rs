@@ -1443,8 +1443,12 @@ async fn an_upload_goes_through_a_signed_url(app: Application) {
     assert_eq!(stored.status(), 200, "the upload is accepted: {}", stored.text());
     let paths: Value = serde_json::from_str(&stored.text()).expect("paths");
     let path = paths["paths"][0].as_str().expect("a path").to_owned();
+    let filename = path
+        .split_once(':')
+        .map(|(_, filename)| filename)
+        .expect("the answer carries a signed temporary reference");
     assert!(
-        path.starts_with("livewire-file:"),
+        filename.ends_with(".txt"),
         "the answer names the temporary file: {path}"
     );
 
@@ -1467,15 +1471,63 @@ async fn an_upload_goes_through_a_signed_url(app: Application) {
 
     assert_eq!(
         snapshot["data"]["photo"],
-        json!(path),
-        "the field holds the temporary file"
+        json!(filename),
+        "the field holds the temporary file name, not its signed reference"
     );
     assert!(
         body["components"][0]["effects"]["html"]
             .as_str()
             .unwrap_or_default()
-            .contains(&path),
+            .contains(filename),
         "the markup shows it"
+    );
+}
+
+#[laravel::test]
+async fn a_forged_temporary_reference_is_refused(app: Application) {
+    let page = parse(&app.get("/livewire/upload").await.text());
+
+    let refused = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "_finishUpload", "params": ["photo", ["forged-unsigned-path.txt"], false, false], "metadata": {}}]),
+        ))
+        .await;
+
+    assert_eq!(refused.status(), 403, "an unsigned temporary reference is refused");
+}
+
+#[laravel::test]
+async fn an_upload_error_reaches_memo_errors(app: Application) {
+    let page = parse(&app.get("/livewire/upload").await.text());
+
+    let answered = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{
+                "method": "_uploadErrored",
+                "params": ["photo", "{\"errors\":{\"files.0\":[\"The file may not be larger than 12 kilobytes.\"]}}", false],
+                "metadata": {}
+            }]),
+        ))
+        .await;
+
+    answered.assert_ok();
+    let body = answered.json();
+    let snapshot: Value =
+        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(
+        snapshot["memo"]["errors"]["photo"][0],
+        json!("The file may not be larger than 12 kilobytes."),
+        "the upload error is recorded for the field"
     );
 }
 
@@ -1526,6 +1578,11 @@ async fn an_upload_past_the_configured_size_is_refused(app: Application) {
         "the answer names the limit: {}",
         refused.text()
     );
+    let body: Value = serde_json::from_str(&refused.text()).expect("a JSON error");
+    assert_eq!(
+        body["errors"]["files.0"][0], body["message"],
+        "the browser forwards this shape to _uploadErrored"
+    );
 }
 
 /// Asks for a signed URL, posts one file to it, and returns the stored temporary name.
@@ -1563,8 +1620,9 @@ async fn upload_one(app: &Application, page: &Page, filename: &str, boundary: &s
     paths["paths"][0]
         .as_str()
         .expect("a path")
-        .trim_start_matches("livewire-file:")
-        .to_owned()
+        .split_once(':')
+        .map(|(_, filename)| filename.to_owned())
+        .expect("a signed temporary reference")
 }
 
 #[laravel::test]
@@ -1579,7 +1637,8 @@ async fn only_a_previewable_file_can_be_previewed(app: Application) {
     let picture = upload_one(&app, &page, "picture.png", "----previewpng").await;
     let text = upload_one(&app, &page, "note.txt", "----previewtxt").await;
 
-    let shown = app.get(&format!("{prefix}/preview-file/{picture}")).await;
+    let preview = livewire::uploads::preview_url(&picture).expect("a preview URL");
+    let shown = app.get(&preview).await;
     assert_eq!(shown.status(), 200, "a png may be previewed");
     assert_eq!(
         shown.header("content-type"),
@@ -1587,7 +1646,11 @@ async fn only_a_previewable_file_can_be_previewed(app: Application) {
         "it is served with its own type"
     );
 
-    let refused = app.get(&format!("{prefix}/preview-file/{text}")).await;
+    let unsigned = app.get(&format!("{prefix}/preview-file/{picture}")).await;
+    assert_eq!(unsigned.status(), 401, "a preview needs its signature");
+
+    let preview = livewire::uploads::preview_url(&text).expect("a preview URL");
+    let refused = app.get(&preview).await;
     assert_eq!(refused.status(), 403, "a text file is not previewable");
 }
 
@@ -1813,10 +1876,11 @@ async fn a_preview_cannot_run_anything_and_is_not_sniffed(app: Application) {
     let path = stored.json()["paths"][0]
         .as_str()
         .expect("a path")
-        .trim_start_matches("livewire-file:")
-        .to_owned();
+        .split_once(':')
+        .map(|(_, filename)| filename.to_owned())
+        .expect("a signed temporary reference");
 
-    let preview_url = page.update_uri.replace("/update", &format!("/preview-file/{path}"));
+    let preview_url = livewire::uploads::preview_url(&path).expect("a preview URL");
     let preview = app.get(&preview_url).await;
 
     preview.assert_ok();
