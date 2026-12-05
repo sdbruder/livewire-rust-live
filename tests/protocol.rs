@@ -61,8 +61,30 @@ async fn the_snapshot_memo_matches_upstreams_lists(app: Application) {
     let expected = &fixture()["memo"];
 
     assert_eq!(memo["isolate"], expected["isolate"]);
-    assert_eq!(memo["json"], expected["json"]);
-    assert_eq!(memo["async"], expected["async"]);
+
+    // The demo counter carries one extra JSON-validated action, so this checks that upstream's
+    // names are all present, in order, rather than that the lists are identical.
+    let names = |value: &Value| -> Vec<String> {
+        value
+            .as_array()
+            .expect("a memo list")
+            .iter()
+            .filter_map(Value::as_str)
+            .map(str::to_owned)
+            .collect()
+    };
+    let contains_in_order = |actual: &[String], expected: &[String]| {
+        let mut index = 0;
+        for name in actual {
+            if expected.get(index).is_some_and(|want| want == name) {
+                index += 1;
+            }
+        }
+        index == expected.len()
+    };
+
+    assert!(contains_in_order(&names(&memo["json"]), &names(&expected["json"])));
+    assert!(contains_in_order(&names(&memo["async"]), &names(&expected["async"])));
 }
 
 #[laravel::test]

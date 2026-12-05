@@ -134,6 +134,17 @@ impl Counter {
         context.validate(self).await.ok();
     }
 
+    /// A JSON action that validates first, so a failure answers in `returnsMeta` rather than the
+    /// HTML error bag alone.
+    #[livewire(json)]
+    pub async fn report_validated(&mut self, context: &mut ComponentContext) -> serde_json::Value {
+        if context.validate(self).await.is_err() {
+            return json!(null);
+        }
+
+        json!({ "label": self.label })
+    }
+
     /// The action a policy refuses, which proves the authorization path.
     #[livewire(authorize(deny))]
     pub fn secret(&mut self) -> &'static str {

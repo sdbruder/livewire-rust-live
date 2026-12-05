@@ -2437,9 +2437,9 @@ checksum = "02b614978e47ce529faee66579f2b2fe19c94aa96d910a6a9a8043b2b02d8175"
 
 [[package]]
 name = "livewire-rust"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "00b631c4cc2be0c4b907d397ba8aa06321bd47fd1d440df0808a9d86f4548d5e"
+checksum = "24192712444fb666d888631a694f2085c77956c2a4554be57ac6bf4d4f8205f8"
 dependencies = [
  "async-trait",
  "base64 0.23.1",

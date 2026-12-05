@@ -379,3 +379,28 @@ async fn an_embedded_example_allows_only_the_documentation_to_frame_it(app: Appl
         .assert_header_missing("x-frame-options")
         .assert_header_contains("content-security-policy", "frame-ancestors https://localdev.it");
 }
+
+#[laravel::test]
+async fn a_failed_validation_feeds_the_error_helper_and_the_json_meta(app: Application) {
+    let html = app.get("/livewire/counter").await.text();
+    let (page, components) = lab(&html);
+    let counter = snapshot_of(&components, "counter");
+    let mut long = update(&page, &counter, call("save"));
+    long["components"][0]["updates"] = json!({ "label": "this label is far too long" });
+
+    let rendered = app.post(&page.update_uri).header("x-livewire", "1").json(long).await;
+    rendered.assert_ok();
+    let body = rendered.json();
+    let markup = body["components"][0]["effects"]["html"].as_str().expect("markup");
+    let snap: Value = serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("snapshot")).expect("json");
+    assert!(snap["memo"]["errors"].is_object(), "memo errors: {}", snap["memo"]);
+    assert!(markup.contains("data-label-error"), "the template's error() sees the failure; markup: {markup}");
+
+    let mut json_call = update(&page, &counter, call("report_validated"));
+    json_call["components"][0]["updates"] = json!({ "label": "this label is far too long" });
+    let answered = app.post(&page.update_uri).header("x-livewire", "1").json(json_call).await;
+    answered.assert_ok();
+    let body = answered.json();
+    let errors = &body["components"][0]["effects"]["returnsMeta"]["0"]["errors"]["label"];
+    assert!(errors.as_array().is_some_and(|messages| !messages.is_empty()), "a JSON call answers in returnsMeta");
+}

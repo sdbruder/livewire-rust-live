@@ -582,7 +582,7 @@ async fn a_json_action_answers_with_its_value_and_no_markup(app: Application) {
     assert!(component.get("snapshot").is_some(), "and still sends the signed state");
 
     let page_snapshot: Value = serde_json::from_str(&page.snapshot).expect("valid JSON");
-    assert_eq!(page_snapshot["memo"]["json"], json!(["report"]));
+    assert_eq!(page_snapshot["memo"]["json"], json!(["report", "report_validated"]));
 }
 
 #[laravel::test]
@@ -591,7 +591,7 @@ async fn the_snapshot_lists_the_async_actions_and_the_isolation(app: Application
     let snapshot: Value = serde_json::from_str(&page.snapshot).expect("valid JSON");
 
     assert_eq!(snapshot["memo"]["isolate"], json!(true));
-    assert_eq!(snapshot["memo"]["async"], json!(["refresh_later", "report"]));
+    assert_eq!(snapshot["memo"]["async"], json!(["refresh_later", "report", "report_validated"]));
 }
 
 #[laravel::test]
