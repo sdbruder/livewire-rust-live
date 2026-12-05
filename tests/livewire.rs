@@ -1255,13 +1255,43 @@ async fn a_component_pages_through_the_paginator(app: Application) -> laravel::R
         ))
         .await;
     clamped.assert_ok();
-    let snapshot: Value = serde_json::from_str(
-        clamped.json()["components"][0]["snapshot"]
-            .as_str()
-            .expect("a snapshot"),
-    )
-    .expect("valid JSON");
+    let clamped_body = clamped.json();
+    let snapshot: Value = serde_json::from_str(clamped_body["components"][0]["snapshot"].as_str().expect("a snapshot"))
+        .expect("valid JSON");
     assert_eq!(snapshot["data"]["page"], json!(2), "the page stays inside the range");
+
+    // The trait's own previous and reset actions.
+    let back = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            clamped_body["components"][0]["snapshot"].as_str().expect("a snapshot"),
+            json!({}),
+            json!([{"method": "previousPage", "params": [], "metadata": {}}]),
+        ))
+        .await;
+    back.assert_ok();
+    let back_snapshot: Value =
+        serde_json::from_str(back.json()["components"][0]["snapshot"].as_str().expect("a snapshot"))
+            .expect("valid JSON");
+    assert_eq!(back_snapshot["data"]["page"], json!(1), "previousPage goes back");
+
+    let reset = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            clamped_body["components"][0]["snapshot"].as_str().expect("a snapshot"),
+            json!({}),
+            json!([{"method": "resetPage", "params": [], "metadata": {}}]),
+        ))
+        .await;
+    reset.assert_ok();
+    let reset_snapshot: Value =
+        serde_json::from_str(reset.json()["components"][0]["snapshot"].as_str().expect("a snapshot"))
+            .expect("valid JSON");
+    assert_eq!(reset_snapshot["data"]["page"], json!(1), "resetPage returns to one");
 
     Ok(())
 }

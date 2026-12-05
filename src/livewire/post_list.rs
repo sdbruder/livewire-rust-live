@@ -2,6 +2,7 @@
 
 use laravel::Result;
 use livewire::component;
+use livewire::{LivewireComponent, WithPagination};
 use serde::{Deserialize, Serialize};
 
 use crate::models::Post;
@@ -58,5 +59,28 @@ impl PostList {
         self.last_page = paginator.last_page() as i64;
 
         Ok(())
+    }
+}
+
+#[livewire::__private::async_trait]
+impl WithPagination for PostList {
+    fn page(&self) -> i64 {
+        self.page
+    }
+
+    fn last_page(&self) -> i64 {
+        self.last_page
+    }
+
+    fn set_page(&mut self, page: i64) {
+        self.page = page;
+    }
+
+    async fn load_page(&mut self) -> livewire::component::Result<()> {
+        self.load()
+            .await
+            .map_err(|error| livewire::error::LivewireError::Database {
+                message: error.to_string(),
+            })
     }
 }

@@ -10,6 +10,12 @@ laravel::db::migrations!(fn migrations = "database/migrations");
 
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
+        // The lazy placeholder is a view, so the demo shows a skeleton instead of an empty box.
+        .with_config(|config, _| {
+            let mut livewire = config.get::<livewire::LivewireConfig>().cloned().unwrap_or_default();
+            livewire.component_placeholder = Some("livewire.placeholder".to_owned());
+            config.set(livewire);
+        })
         // An upload the browser never finished is nobody's after its signed URL expires, so the
         // temporary directory is pruned daily.
         .with_schedule(|schedule, _| {
