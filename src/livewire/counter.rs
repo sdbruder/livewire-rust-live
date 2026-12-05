@@ -145,6 +145,12 @@ impl Counter {
         json!({ "label": self.label })
     }
 
+    /// The action guarded by the gate registered in the provider, which proves the shared check.
+    #[livewire(authorize(gate("counter-open")))]
+    pub fn gated(&mut self) {
+        self.count += 1;
+    }
+
     /// The action a policy refuses, which proves the authorization path.
     #[livewire(authorize(deny))]
     pub fn secret(&mut self) -> &'static str {

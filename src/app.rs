@@ -79,6 +79,12 @@ pub fn configure() -> ApplicationBuilder {
                         .register::<crate::livewire::lab::LabTeleport>("lab-teleport")
                         .expect("the teleport demo is registered once");
                     components.persistent(crate::livewire::guard::PausedUpdates);
+                    // One check any action can name; the test sends `x-open: 1` to pass it.
+                    components.gate("counter-open", |request| async move {
+                        request
+                            .and_then(|request| request.header("x-open").map(str::to_owned))
+                            .is_some_and(|value| value == "1")
+                    });
                     // `{{ code("rust", "01-counter.rs") }}` highlights a lab snippet.
                     components.templates(crate::highlight::register);
                 },

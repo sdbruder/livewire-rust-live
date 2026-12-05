@@ -1790,3 +1790,31 @@ async fn a_preview_cannot_run_anything_and_is_not_sniffed(app: Application) {
     preview.assert_header("content-security-policy", "default-src 'none'; sandbox");
     preview.assert_header("content-disposition", &format!("inline; filename=\"{path}\""));
 }
+
+#[laravel::test]
+async fn a_registered_gate_guards_an_action(app: Application) {
+    let page = parse(&app.get("/livewire/counter").await.text());
+    let call = json!([{"method": "gated", "params": [], "metadata": {}}]);
+
+    let refused = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &page.snapshot, json!({}), call.clone()))
+        .await;
+    refused.assert_status(403);
+
+    let allowed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .header("x-open", "1")
+        .json(update(&page, &page.snapshot, json!({}), call))
+        .await;
+
+    allowed.assert_ok();
+    assert!(
+        allowed.json()["components"][0]["effects"]["html"]
+            .as_str()
+            .is_some_and(|html| html.contains("data-count>6<")),
+        "the gate let the action run"
+    );
+}
