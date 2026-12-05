@@ -615,3 +615,15 @@ async fn a_modelable_child_takes_the_parent_value(app: Application) {
         "the child honours the parent's value: {markup}"
     );
 }
+
+#[laravel::test]
+async fn a_bound_child_accepts_its_own_update(app: Application) {
+    let html = app.get("/livewire/modelable").await.text();
+    let (page, components) = lab(&html);
+    let child = snapshot_of(&components, "modelable-field");
+    let mut payload = update(&page, &child, call("$commit"));
+    payload["components"][0]["updates"] = json!({ "value": "Zed" });
+    let answered = app.post(&page.update_uri).header("x-livewire", "1").json(payload).await;
+    eprintln!("BOUND status={} body={}", answered.status(), answered.text().chars().take(300).collect::<String>());
+    answered.assert_ok();
+}
