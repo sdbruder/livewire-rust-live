@@ -3,7 +3,7 @@ set -euo pipefail
 
 TARGET=${TARGET:-aarch64-unknown-linux-musl}
 PROFILE=${PROFILE:-release}
-BIN=${BIN:-laravel-rust}
+BIN=${BIN:-live-example}
 BASE_TARGET=${TARGET%%.[0-9]*}
 
 case "$PROFILE" in
