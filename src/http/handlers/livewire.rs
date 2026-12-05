@@ -21,6 +21,11 @@ pub async fn upload() -> View {
     view("livewire.upload-page", ())
 }
 
+/// Renders a component that holds an optional row and a list of rows by reference.
+pub async fn model_shapes() -> View {
+    view("livewire.model-shapes-page", ())
+}
+
 /// Renders a component that holds a model by reference.
 pub async fn post_card() -> View {
     view("livewire.post-card-page", ())

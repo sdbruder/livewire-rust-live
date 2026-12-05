@@ -52,6 +52,9 @@ pub fn configure() -> ApplicationBuilder {
                         .register::<crate::livewire::post_list::PostList>("post-list")
                         .expect("the post list is registered once");
                     components
+                        .register::<crate::livewire::model_shapes::ModelShapes>("model-shapes")
+                        .expect("the model shapes are registered once");
+                    components
                         .register::<crate::livewire::post_card::PostCard>("post-card")
                         .expect("the post card is registered once");
                     components

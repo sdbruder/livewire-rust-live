@@ -404,3 +404,40 @@ async fn a_failed_validation_feeds_the_error_helper_and_the_json_meta(app: Appli
     let errors = &body["components"][0]["effects"]["returnsMeta"]["0"]["errors"]["label"];
     assert!(errors.as_array().is_some_and(|messages| !messages.is_empty()), "a JSON call answers in returnsMeta");
 }
+
+#[laravel::test]
+async fn optional_and_list_references_fetch_their_rows(app: Application) {
+    use app::models::{Post, User};
+    use laravel::model::create;
+
+    let user = User::factory().create().await.expect("a user");
+    let first = create!(Post { user: &user, title: "Optional first", body: "Body" }).await.expect("a post");
+    let second = create!(Post { user: &user, title: "Optional second", body: "Body" }).await.expect("a post");
+
+    let response = app.get("/livewire/model-shapes").await;
+    let html = response.text();
+    let (page, components) = lab(&html);
+    let shapes = snapshot_of(&components, "model-shapes");
+
+    let marked = app
+        .post(&page.update_uri)
+        .with_cookies_from(&response)
+        .header("x-livewire", "1")
+        .json(update(&page, &shapes, json!([{"method": "choose", "params": [first.id], "metadata": {}}])))
+        .await;
+    marked.assert_ok();
+    let body = marked.json();
+    let markup = body["components"][0]["effects"]["html"].as_str().expect("markup");
+    assert!(markup.contains("Optional first"), "the optional row is fetched before render: {markup}");
+
+    let after: Value = serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("snapshot")).expect("json");
+    let listed = app
+        .post(&page.update_uri)
+        .with_cookies_from(&response)
+        .header("x-livewire", "1")
+        .json(update(&page, &after, json!([{"method": "load_pair", "params": [first.id, second.id], "metadata": {}}])))
+        .await;
+    listed.assert_ok();
+    let markup = listed.json()["components"][0]["effects"]["html"].as_str().expect("markup").to_owned();
+    assert_eq!(markup.matches("data-many-title").count(), 2, "both rows are fetched and rendered");
+}
