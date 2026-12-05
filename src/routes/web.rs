@@ -17,9 +17,18 @@ pub fn routes(route: &mut Router) {
     route.get("/livewire/post-card", livewire::post_card);
     route.get("/livewire/upload", livewire::upload);
     route.get("/livewire/streamer", livewire::streamer);
+    // One component alone, for the documentation handbook.
+    // The documentation frames these: skip `SecurityHeaders` and allow one parent origin.
+    route
+        .get("/examples/{demo}", livewire::example)
+        .without_middleware::<laravel::http::middleware::SecurityHeaders>()
+        .middleware(crate::http::middleware::embed_frames);
     // The published links still name the old path.
     route.get("/livewire/lab", page::lab);
-    route.get("/livewire/page-demo", page::page_demo);
+    route
+        .get("/livewire/page-demo", page::page_demo)
+        .without_middleware::<laravel::http::middleware::SecurityHeaders>()
+        .middleware(crate::http::middleware::embed_frames);
 
     route.fallback(async || laravel::abort(404));
 }

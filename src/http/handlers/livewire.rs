@@ -1,6 +1,8 @@
 //! The pages that render Livewire components.
 
 use laravel::prelude::*;
+use laravel::routing::Params;
+use serde_json::json;
 use laravel::view::View;
 
 /// Renders the counter page, which embeds the `counter` component.
@@ -65,4 +67,10 @@ pub async fn profile() -> View {
 
 pub async fn counter_pair() -> View {
     view("livewire.counter-pair", ())
+}
+
+/// Renders one demo component alone, for the documentation's embedded examples: no header, no
+/// navigation, only the component and the runtime it needs.
+pub async fn example(Params(demo): Params<String>) -> View {
+    view("embed", json!({ "demo": demo }))
 }

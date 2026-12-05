@@ -91,8 +91,11 @@ pub fn configure() -> ApplicationBuilder {
             // nginx terminates TLS on this host, so the forwarded scheme is what the browser used;
             // without this, a page records an http origin and its updates look cross-origin.
             middleware.trust_proxies(["127.0.0.1", "::1"]);
-            middleware.web(|web| {
-                web.append(inertia::middleware(HandleInertiaRequests))
+            // `SecurityHeaders` sends X-Frame-Options; it moves into the web group so the
+            // documentation's embedded examples can opt out and allow exactly one parent origin.
+            middleware.remove::<laravel::http::middleware::SecurityHeaders>().web(|web| {
+                web.prepend(laravel::http::middleware::SecurityHeaders)
+                    .append(inertia::middleware(HandleInertiaRequests))
                     .append(example_middleware);
             });
         })
