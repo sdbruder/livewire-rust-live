@@ -1683,6 +1683,7 @@ async fn a_streamed_answer_carries_its_frames_before_the_payload(app: Applicatio
         "the answer is a stream"
     );
     assert_eq!(streamed.header("x-livewire-stream"), Some("true"));
+    assert_eq!(streamed.header("x-accel-buffering"), Some("no"));
 
     let body = streamed.text();
     assert!(
@@ -1698,6 +1699,30 @@ async fn a_streamed_answer_carries_its_frames_before_the_payload(app: Applicatio
         payload["components"][0]["snapshot"].is_string(),
         "the payload carries the snapshot: {payload}"
     );
+}
+
+#[laravel::test]
+async fn a_stream_can_target_an_element_and_a_ref(app: Application) {
+    let page = parse(&app.get("/livewire/streamer").await.text());
+
+    let streamed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "run_targets", "params": [], "metadata": {}}]),
+        ))
+        .await;
+
+    streamed.assert_ok();
+    assert_eq!(streamed.header("x-accel-buffering"), Some("no"));
+    let body = streamed.text();
+    assert!(body.contains(r#""type":"element""#), "{body:.200}");
+    assert!(body.contains(r#""el":"[data-target]""#), "{body:.200}");
+    assert!(body.contains(r#""type":"ref""#), "{body:.200}");
+    assert!(body.contains(r#""ref":"target-ref""#), "{body:.200}");
 }
 
 #[laravel::test]

@@ -95,7 +95,7 @@ fn call(method: &str) -> Value {
 async fn the_lab_shows_the_code_behind_each_section(app: Application) {
     let html = app.get("/").await.text();
 
-    assert_eq!(html.matches("class=\"snippet\"").count(), 15, "one block per section");
+    assert_eq!(html.matches("class=\"snippet\"").count(), 16, "one block per section");
     assert!(
         html.contains("style=\"color:"),
         "the blocks are highlighted: no script ships for it"
@@ -114,7 +114,7 @@ async fn the_lab_shows_the_code_behind_each_section(app: Application) {
 async fn the_lab_page_mounts_every_point(app: Application) {
     let html = app.get("/livewire/lab").await.text();
 
-    assert_eq!(html.matches("data-point=\"").count(), 15, "every point has a section");
+    assert_eq!(html.matches("data-point=\"").count(), 16, "every point has a section");
     for name in [
         "lab-page",
         "counter",
@@ -127,6 +127,7 @@ async fn the_lab_page_mounts_every_point(app: Application) {
         "post-card",
         "upload",
         "streamer",
+        "locale",
     ] {
         assert!(html.contains(&format!("wire:name=\"{name}\"")), "{name} is mounted");
     }
@@ -286,6 +287,30 @@ async fn the_teleport_demo_moves_markup_and_keeps_its_fields(app: Application) {
         .unwrap()
         .to_owned();
     assert!(html.contains("hello"), "the sent value renders: {html}");
+}
+
+#[laravel::test]
+async fn the_locale_survives_an_update(app: Application) {
+    let html = app.get("/").await.text();
+    let (page, components) = lab(&html);
+    let locale = snapshot_of(&components, "locale");
+
+    assert!(html.contains("data-locale-value>en<"), "the initial locale renders");
+
+    let changed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &locale, call("portuguese")))
+        .await;
+    changed.assert_ok();
+    let body = changed.json();
+    let markup = body["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("the component renders");
+    assert!(markup.contains("data-locale-value>pt_BR<"), "{markup}");
+    let snapshot: Value =
+        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(snapshot["memo"]["locale"], "pt_BR");
 }
 
 #[laravel::test]
