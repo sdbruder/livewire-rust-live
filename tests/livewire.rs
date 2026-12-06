@@ -931,6 +931,11 @@ async fn a_page_component_renders_the_whole_document(app: Application) {
     let response = app.get("/livewire/page-demo").await;
 
     response.assert_ok();
+    response.assert_header("pragma", "no-cache");
+    response.assert_header(
+        "cache-control",
+        "no-cache, must-revalidate, no-store, max-age=0, private",
+    );
 
     let html = response.text();
     assert!(html.contains("<!DOCTYPE html>"), "the layout is part of the response");

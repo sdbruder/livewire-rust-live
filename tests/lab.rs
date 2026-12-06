@@ -136,6 +136,18 @@ async fn the_lab_page_mounts_every_point(app: Application) {
     );
     assert!(html.contains("data-link-page"), "and so does the page component's");
     assert!(html.contains("data-link-guard"), "and the guarded page's");
+    assert!(
+        html.contains(r#"data-forwarded="yes""#),
+        "the child root carries the forwarded attribute"
+    );
+    assert!(
+        html.contains("A slot for the placeholder"),
+        "the placeholder prints the parent's slot"
+    );
+    assert!(
+        html.contains(r#"data-deferred-forwarded="yes""#),
+        "the placeholder carries the forwarded attribute"
+    );
 }
 
 #[laravel::test]
@@ -286,6 +298,14 @@ async fn the_lazy_component_renders_when_the_client_asks(app: Application) {
         html.contains("__lazyLoad"),
         "the placeholder asks the browser to load it"
     );
+    assert!(
+        html.contains("A slot for the placeholder"),
+        "the placeholder prints the slot"
+    );
+    assert!(
+        html.contains(r#"data-deferred-forwarded="yes""#),
+        "the placeholder carries the forwarded attribute"
+    );
 
     let loaded = app
         .post(&page.update_uri)
@@ -402,6 +422,10 @@ async fn the_nested_child_keeps_answering_on_later_bumps(app: Application) {
     .expect("valid JSON");
     let parent_after: Value =
         serde_json::from_str(body["components"][1]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(
+        child_after["memo"]["attributes"]["data-forwarded"], "yes",
+        "the child keeps the forwarded attribute in its snapshot"
+    );
 
     let second = app
         .post(&page.update_uri)
