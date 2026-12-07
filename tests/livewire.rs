@@ -1246,7 +1246,12 @@ async fn a_component_pages_through_the_paginator(app: Application) -> laravel::R
     let snapshot: Value =
         serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
     assert_eq!(snapshot["data"]["page"], json!(2));
-    assert_eq!(snapshot["data"]["last_page"], json!(2));
+    assert_eq!(
+        snapshot["data"]["paginator"]["last_page"],
+        json!(2),
+        "the paginator carries the last page"
+    );
+    assert_eq!(snapshot["data"]["__meta__"]["paginator"]["s"], json!("pgn"));
 
     // A page past the end is clamped rather than empty.
     let clamped = app
