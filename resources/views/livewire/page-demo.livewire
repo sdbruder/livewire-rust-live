@@ -6,6 +6,15 @@
     </p>
 
     <div class="card">
+        <h2>SPA navigation</h2>
+        <p>These links swap the page without a reload; the URL changes and the document stays.</p>
+        <p>
+            <a href="/livewire/deferred" wire:navigate data-navigate>Open the deferred page</a>
+            <a href="/livewire/lab" wire:navigate.hover data-navigate-hover>Open the feature lab</a>
+        </p>
+    </div>
+
+    <div class="card">
         <h2>Live, like any component</h2>
         <p>Clicks: <strong data-clicks>{{ clicks }}</strong></p>
         <button type="button" wire:click="click" data-click>Click</button>
