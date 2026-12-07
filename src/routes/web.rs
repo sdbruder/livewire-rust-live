@@ -13,10 +13,19 @@ pub fn routes(route: &mut Router) {
     route.get("/livewire/deferred", livewire::deferred);
     route.get("/livewire/ticker", livewire::ticker);
     route.get("/livewire/nested", livewire::nested);
-    route.get("/livewire/post-list", livewire::post_list);
+    route
+        .get("/livewire/post-list", livewire::post_list)
+        .without_middleware::<laravel::http::middleware::SecurityHeaders>()
+        .middleware(crate::http::middleware::embed_frames);
     route.get("/livewire/post-card", livewire::post_card);
-    route.get("/livewire/model-shapes", livewire::model_shapes);
-    route.get("/livewire/modelable", livewire::modelable);
+    route
+        .get("/livewire/model-shapes", livewire::model_shapes)
+        .without_middleware::<laravel::http::middleware::SecurityHeaders>()
+        .middleware(crate::http::middleware::embed_frames);
+    route
+        .get("/livewire/modelable", livewire::modelable)
+        .without_middleware::<laravel::http::middleware::SecurityHeaders>()
+        .middleware(crate::http::middleware::embed_frames);
     route.get("/livewire/upload", livewire::upload);
     route.get("/livewire/streamer", livewire::streamer);
     // One component alone, for the documentation handbook.
