@@ -290,6 +290,49 @@ async fn the_teleport_demo_moves_markup_and_keeps_its_fields(app: Application) {
 }
 
 #[laravel::test]
+async fn legacy_direct_models_hydrate_before_the_render(app: Application) {
+    use app::models::{Post, User};
+    use laravel::model::create;
+
+    let user = User::factory().create().await.expect("a user");
+    let row = create!(Post {
+        user: &user,
+        title: "Legacy direct",
+        body: "Body"
+    })
+    .await
+    .expect("a post");
+
+    let html = app.get("/").await.text();
+    let (page, components) = lab(&html);
+    let card = snapshot_of(&components, "post-card");
+
+    let loaded = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &card, json!([{"method": "load_legacy", "params": [row.id], "metadata": {}}])))
+        .await;
+    loaded.assert_ok();
+    let body = loaded.json();
+    let component = &body["components"][0];
+    let snapshot: Value =
+        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("JSON");
+    assert!(snapshot["data"]["legacy"].is_array(), "the direct field carries a key: {}", snapshot["data"]);
+
+    let refreshed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &snapshot, call("$refresh")))
+        .await;
+    refreshed.assert_ok();
+    let snapshot: Value = serde_json::from_str(
+        refreshed.json()["components"][0]["snapshot"].as_str().expect("a snapshot"),
+    )
+    .expect("JSON");
+    assert!(snapshot["data"]["legacy"].is_array(), "the row rehydrates");
+}
+
+#[laravel::test]
 async fn the_locale_survives_an_update(app: Application) {
     let html = app.get("/").await.text();
     let (page, components) = lab(&html);
