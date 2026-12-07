@@ -758,8 +758,8 @@ async fn a_form_object_is_updated_through_its_paths(app: Application) {
     let snapshot: Value = serde_json::from_str(&unescape(&page.snapshot)).expect("valid JSON");
     assert_eq!(
         snapshot["data"]["preferences"],
-        json!({ "name": "", "newsletter": false }),
-        "a form object crosses the wire as one plain object of its fields"
+        json!([{ "name": "", "newsletter": false }, { "s": "form" }]),
+        "a form object crosses as a tagged tuple"
     );
 
     let response = app
@@ -787,7 +787,7 @@ async fn a_form_object_is_updated_through_its_paths(app: Application) {
         serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
     assert_eq!(
         snapshot["data"]["preferences"],
-        json!({ "name": "Ada", "newsletter": true })
+        json!([{ "name": "Ada", "newsletter": true }, { "s": "form" }])
     );
     assert_eq!(component["effects"]["returns"], json!([]), "no calls, no return slots");
 }
@@ -1478,6 +1478,10 @@ async fn an_upload_goes_through_a_signed_url(app: Application) {
         snapshot["data"]["photo"],
         json!(filename),
         "the field holds the temporary file name, not its signed reference"
+    );
+    assert_eq!(
+        snapshot["data"]["__meta__"]["photo"]["s"], "fil",
+        "the field carries the file synth tag"
     );
     assert!(
         body["components"][0]["effects"]["html"]
