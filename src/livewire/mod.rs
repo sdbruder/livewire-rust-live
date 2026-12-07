@@ -9,6 +9,7 @@ pub mod model_shapes;
 pub mod modelable;
 pub mod nested;
 pub mod page_demo;
+pub mod podcast;
 pub mod post_card;
 pub mod post_list;
 pub mod profile;

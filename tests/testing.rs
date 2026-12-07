@@ -43,6 +43,27 @@ async fn the_harness_mounts_sets_and_calls_without_a_request(app: Application) {
 }
 
 #[laravel::test]
+async fn the_podcast_example_filters_its_catalog(app: Application) {
+    let _app = &app;
+    let mut registry = ComponentRegistry::new(Default::default());
+    registry
+        .register::<app::livewire::podcast::Podcast>("podcast")
+        .expect("the podcast is registered once");
+    let mut test = Testable::mount(Arc::new(registry), "podcast", Params::default()).expect("mounts");
+
+    test.assert_see("How to Finish Things");
+    test.assert_see("Nothing is Better Than Something");
+
+    test.set("search", json!("finish")).await.expect("sets the search");
+
+    test.assert_see("How to Finish Things");
+    test.assert_dont_see("Nothing is Better Than Something");
+
+    test.set("search", json!("zzz")).await.expect("sets the search");
+    test.assert_see("No results found.");
+}
+
+#[laravel::test]
 async fn the_harness_drives_a_form_object_by_path(app: Application) {
     let _app = &app;
     let mut registry = ComponentRegistry::new(Default::default());

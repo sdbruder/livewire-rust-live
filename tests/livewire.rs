@@ -122,6 +122,17 @@ async fn the_counter_page_renders_its_snapshot_and_runtime(app: Application) {
 }
 
 #[laravel::test]
+async fn the_podcast_embed_renders_the_example(app: Application) {
+    let response = app.get("/examples/podcast").await;
+    let html = response.text();
+
+    response.assert_ok();
+
+    assert!(html.contains("How to Finish Things"), "the catalog renders");
+    assert!(html.contains("data-podcast-search"), "the search field renders");
+}
+
+#[laravel::test]
 async fn an_action_updates_the_state_and_returns_new_markup(app: Application) {
     let page = parse(&app.get("/livewire/counter").await.text());
 
