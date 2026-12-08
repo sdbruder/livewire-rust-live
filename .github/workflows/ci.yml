@@ -17,6 +17,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The lab depends on the crate by path; a checkout cannot leave the
+      # workspace, so the sibling comes from its repository.
+      - name: Check out the crate the lab builds against
+        run: git clone --depth 1 https://github.com/sdbruder/livewire-rust ../livewire-rust
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
