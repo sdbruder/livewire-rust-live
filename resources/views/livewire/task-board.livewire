@@ -1,0 +1,32 @@
+<div class="card" data-task-board wire:init="reload">
+    <h2>Posts</h2>
+
+    <p class="filters">
+        <label>Search
+            <input type="search" wire:model.live.debounce.300ms="search" wire:change="reload" data-search placeholder="Title">
+        </label>
+        <label>Sort
+            <select wire:model.live="sort" wire:change="reload" data-sort>
+                <option value="newest">Newest</option>
+                <option value="oldest">Oldest</option>
+                <option value="title">Title</option>
+            </select>
+        </label>
+    </p>
+
+    <ul class="posts">
+        {% for post in paginator.items %}
+            <li data-row="{{ post.id }}">{{ post.title }}</li>
+        {% endfor %}
+    </ul>
+
+    {% if not paginator.items %}
+        <p class="muted" data-empty>No posts match.</p>
+    {% endif %}
+
+    <p>
+        <button type="button" wire:click="previousPage" data-prev>Previous</button>
+        <span class="muted" data-page>{{ page }} / {{ paginator.last_page }}</span>
+        <button type="button" wire:click="nextPage" data-next>Next</button>
+    </p>
+</div>

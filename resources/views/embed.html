@@ -81,6 +81,8 @@
   {{ livewire("counter", {"count": 20}, "embed-script-b") }}
 {% elif demo == "podcast" %}
   {{ livewire("podcast", {}, "embed-podcast") }}
+{% elif demo == "task-board" %}
+  {{ livewire("task-board", {}, "embed-task-board") }}
 {% else %}
   <p>Unknown example. Try <code>counter</code>, <code>effects</code>, or <code>nested</code>.</p>
 {% endif %}
