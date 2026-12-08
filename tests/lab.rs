@@ -310,14 +310,21 @@ async fn legacy_direct_models_hydrate_before_the_render(app: Application) {
     let loaded = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
-        .json(update(&page, &card, json!([{"method": "load_legacy", "params": [row.id], "metadata": {}}])))
+        .json(update(
+            &page,
+            &card,
+            json!([{"method": "load_legacy", "params": [row.id], "metadata": {}}]),
+        ))
         .await;
     loaded.assert_ok();
     let body = loaded.json();
     let component = &body["components"][0];
-    let snapshot: Value =
-        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("JSON");
-    assert!(snapshot["data"]["legacy"].is_array(), "the direct field carries a key: {}", snapshot["data"]);
+    let snapshot: Value = serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("JSON");
+    assert!(
+        snapshot["data"]["legacy"].is_array(),
+        "the direct field carries a key: {}",
+        snapshot["data"]
+    );
 
     let refreshed = app
         .post(&page.update_uri)
@@ -326,7 +333,9 @@ async fn legacy_direct_models_hydrate_before_the_render(app: Application) {
         .await;
     refreshed.assert_ok();
     let snapshot: Value = serde_json::from_str(
-        refreshed.json()["components"][0]["snapshot"].as_str().expect("a snapshot"),
+        refreshed.json()["components"][0]["snapshot"]
+            .as_str()
+            .expect("a snapshot"),
     )
     .expect("JSON");
     assert!(snapshot["data"]["legacy"].is_array(), "the row rehydrates");
@@ -732,7 +741,11 @@ async fn a_bound_child_accepts_its_own_update(app: Application) {
     let mut payload = update(&page, &child, call("$commit"));
     payload["components"][0]["updates"] = json!({ "value": "Zed" });
     let answered = app.post(&page.update_uri).header("x-livewire", "1").json(payload).await;
-    eprintln!("BOUND status={} body={}", answered.status(), answered.text().chars().take(300).collect::<String>());
+    eprintln!(
+        "BOUND status={} body={}",
+        answered.status(),
+        answered.text().chars().take(300).collect::<String>()
+    );
     answered.assert_ok();
 }
 
@@ -767,18 +780,14 @@ async fn a_child_mounted_by_an_update_announces_its_module(app: Application) {
     // the asset goes into the response-level object the client injects.
     let child_scripts = attribute_values(markup, "wire:effects")
         .into_iter()
-        .map(|value| {
-            serde_json::from_str::<Value>(&unescape(&value)).expect("the child effects are JSON")
-        })
-        .find_map(|effect| {
-            effect["scripts"]["nested-child:script:0"]
-                .as_str()
-                .map(str::to_owned)
-        })
+        .map(|value| serde_json::from_str::<Value>(&unescape(&value)).expect("the child effects are JSON"))
+        .find_map(|effect| effect["scripts"]["nested-child:script:0"].as_str().map(str::to_owned))
         .expect("the child carries its script effect");
     assert!(child_scripts.contains("__nestedScripts"), "{child_scripts}");
 
-    let assets = body["assets"].as_object().expect("the response carries an assets object");
+    let assets = body["assets"]
+        .as_object()
+        .expect("the response carries an assets object");
     let asset = assets["nested-child:assets:0"]
         .as_str()
         .expect("the child's asset is in the response");
@@ -807,8 +816,7 @@ async fn a_render_does_not_resend_blocks_the_snapshot_already_ran(app: Applicati
     );
     assert_eq!(body["assets"], json!({}), "the asset block is not sent twice");
 
-    let snapshot: Value =
-        serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("JSON");
+    let snapshot: Value = serde_json::from_str(component["snapshot"].as_str().expect("a snapshot")).expect("JSON");
     assert_eq!(snapshot["memo"]["scripts"], json!(["lab-effects:script:0"]));
     assert_eq!(snapshot["memo"]["assets"], json!(["lab-effects:assets:0"]));
 }
