@@ -1457,7 +1457,7 @@ async fn an_upload_goes_through_a_signed_url(app: Application) {
         .post(&url)
         .header("accept", "application/json")
         .header("x-csrf-token", &page.token)
-        .header("content-type", &format!("multipart/form-data; boundary={boundary}"))
+        .header("content-type", format!("multipart/form-data; boundary={boundary}"))
         .body(multipart)
         .await;
 
@@ -1588,7 +1588,7 @@ async fn an_upload_past_the_configured_size_is_refused(app: Application) {
         .post(&url)
         .header("accept", "application/json")
         .header("x-csrf-token", &page.token)
-        .header("content-type", &format!("multipart/form-data; boundary={boundary}"))
+        .header("content-type", format!("multipart/form-data; boundary={boundary}"))
         .body(multipart)
         .await;
 
@@ -1635,7 +1635,7 @@ async fn upload_one(app: &Application, page: &Page, filename: &str, boundary: &s
         .post(&url)
         .header("accept", "application/json")
         .header("x-csrf-token", &page.token)
-        .header("content-type", &format!("multipart/form-data; boundary={boundary}"))
+        .header("content-type", format!("multipart/form-data; boundary={boundary}"))
         .body(multipart)
         .await;
 
@@ -1671,7 +1671,7 @@ async fn only_a_previewable_file_can_be_previewed(app: Application) {
         "it is served with its own type"
     );
 
-    let unsigned = app.get(&format!("{prefix}/preview-file/{picture}")).await;
+    let unsigned = app.get(format!("{prefix}/preview-file/{picture}")).await;
     assert_eq!(unsigned.status(), 401, "a preview needs its signature");
 
     let preview = livewire::uploads::preview_url(&text).expect("a preview URL");
@@ -1919,7 +1919,7 @@ async fn a_preview_cannot_run_anything_and_is_not_sniffed(app: Application) {
         .post(&url)
         .header("accept", "application/json")
         .header("x-csrf-token", &page.token)
-        .header("content-type", &format!("multipart/form-data; boundary={boundary}"))
+        .header("content-type", format!("multipart/form-data; boundary={boundary}"))
         .body(multipart)
         .await;
     stored.assert_ok();
