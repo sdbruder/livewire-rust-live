@@ -21,6 +21,11 @@ jobs:
       # workspace, so the sibling comes from its repository.
       - name: Check out the crate the lab builds against
         run: git clone --depth 1 https://github.com/sdbruder/livewire-rust ../livewire-rust
+      - name: Write the test environment
+        run: |
+          cp .env.example .env
+          sed -i "s#^APP_KEY=.*#APP_KEY=base64:$(openssl rand -base64 32)#" .env
+          mkdir -p storage/app
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
