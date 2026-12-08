@@ -451,23 +451,6 @@ async fn the_guarded_page_refuses_an_update_carrying_the_header(app: Application
     assert_eq!(paused.status(), 503, "the registered guard answers");
 }
 
-/// Every snapshot in a piece of markup, by name.
-fn snapshots_in(html: &str) -> Vec<(String, Value)> {
-    let mut found = Vec::new();
-    let mut rest = html;
-
-    while let Some(start) = rest.find("wire:snapshot=\"") {
-        rest = &rest[start + "wire:snapshot=\"".len()..];
-        let end = rest.find('"').expect("the attribute ends");
-        let snapshot: Value = serde_json::from_str(&unescape(&rest[..end])).expect("a snapshot is JSON");
-        let name = snapshot["memo"]["name"].as_str().unwrap_or_default().to_owned();
-        found.push((name, snapshot));
-        rest = &rest[end..];
-    }
-
-    found
-}
-
 #[laravel::test]
 async fn the_nested_child_keeps_answering_on_later_bumps(app: Application) {
     let html = app.get("/").await.text();
