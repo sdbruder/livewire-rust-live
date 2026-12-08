@@ -16,7 +16,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       # The lab depends on the crate by path; a checkout cannot leave the
       # workspace, so the sibling comes from its repository.
       - name: Check out the crate the lab builds against
