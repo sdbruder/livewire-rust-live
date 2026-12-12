@@ -95,8 +95,10 @@
     <section data-point="08">
         <h2>08 · Islands</h2>
         <p class="muted">
-            The count lives inside an <code>&#64;island</code>; an action on it answers with
-            <code>islandFragments</code> and the rest of the component's markup is left alone.
+            An action inside an island answers with only that island's fragment, and a full
+            update skips islands unless they are <code>always</code>. Nested and same-name
+            islands update as a group, <code>with:</code> values become locals, and
+            <code>stream_island</code> sends a fragment while the action runs.
         </p>
         <livewire:ticker wire:key="lab-ticker" />
     

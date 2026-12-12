@@ -1,11 +1,44 @@
 <div class="card">
-    <h2>Ticker</h2>
+    <p>Shared: <strong data-shared>{{ count }}</strong></p>
 
     @island(name: 'log')
-        <p data-count>{{ count }}</p>
+        <span data-count>{{ count }}</span>
         <button type="button" wire:click="tick" data-tick>Tick</button>
+    @endisland
+
+    @island(name: 'always', always: true)
+        <span data-always>{{ count }}</span>
+    @endisland
+
+    @island(name: 'outer')
+        <span data-outer>{{ count }}</span>
+        @island(name: 'inner')
+            <span data-inner>{{ count }}</span>
+        @endisland
+    @endisland
+
+    @island(name: 'pair')<span data-pair-1>{{ count }}</span>@endisland
+    @island(name: 'pair')<span data-pair-2>{{ count }}</span>@endisland
+
+    @island(name: 'label', with: {'label': count})
+        <span data-label>{{ label }}</span>
+    @endisland
+
+    @island(name: 'details', skip: true)
+        @placeholder<div data-details-placeholder>details hidden</div>@endplaceholder
+        <span data-details>{{ count }}</span>
+    @endisland
+
+    @island(name: 'feed')<span data-feed>{{ count }}</span>@endisland
+    <button type="button" wire:click="stream_feed" data-feed-stream>stream feed</button>
+
+    @island(name: 'lazy', lazy: true)
+        @placeholder<div data-lazy-placeholder>loading…</div>@endplaceholder
+        <span data-lazy>{{ count }}</span>
     @endisland
 </div>
 
-// An action from inside the island answers with `islandFragments`,
-// and the rest of the component's markup stays where it is.
+// An island action answers with only that island's fragment; a full update
+// skips islands unless `always`. Nested and same-name islands update as a
+// group, `with:` values become locals, and `stream_island` sends a fragment
+// while the action runs.

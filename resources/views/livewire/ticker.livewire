@@ -1,8 +1,59 @@
 <div class="card">
     <h2>Ticker</h2>
+    <p class="muted">Shared: <strong data-shared>{{ count }}</strong></p>
 
     @island(name: 'log')
-        <p data-count>{{ count }}</p>
-        <button type="button" wire:click="tick" data-tick>Tick</button>
+        <div data-island-log>
+            Log: <span data-count>{{ count }}</span>
+            <button type="button" wire:click="tick" data-tick>Tick</button>
+        </div>
+    @endisland
+
+    @island(name: 'always', always: true)
+        <div data-island-always>Always: <span data-always>{{ count }}</span></div>
+    @endisland
+
+    <button type="button" wire:click="tick" data-outside-tick>outside +</button>
+
+    @island(name: 'outer')
+        <div data-island-outer>
+            Outer: <span data-outer>{{ count }}</span>
+
+            @island(name: 'inner')
+                <div data-island-inner>
+                    Inner: <span data-inner>{{ count }}</span>
+                    <button type="button" wire:click="tick" data-inner-tick>inner +</button>
+                </div>
+            @endisland
+        </div>
+    @endisland
+
+    @island(name: 'pair')<span data-pair-1>{{ count }}</span>@endisland
+    @island(name: 'pair')<span data-pair-2>{{ count }}</span>@endisland
+    <button type="button" wire:click="$refresh" wire:island="pair" data-pair-refresh>refresh pair</button>
+
+    @island(name: 'label', with: {'label': count})
+        <div data-label>{{ label }}</div>
+    @endisland
+    <button type="button" wire:click="$refresh" wire:island="label" data-label-refresh>refresh label</button>
+
+    @island(name: 'details', skip: true)
+        @placeholder
+            <div data-details-placeholder>details hidden</div>
+        @endplaceholder
+        <div data-details>Details: {{ count }}</div>
+    @endisland
+    <button type="button" wire:click="$refresh" wire:island="details" data-details-show>show details</button>
+
+    @island(name: 'feed')
+        <div data-feed>Feed: {{ count }}</div>
+    @endisland
+    <button type="button" wire:click="stream_feed" data-feed-stream>stream feed</button>
+
+    @island(name: 'lazy', lazy: true)
+        @placeholder
+            <div data-lazy-placeholder>loading…</div>
+        @endplaceholder
+        <div data-lazy>Lazy: {{ count }}</div>
     @endisland
 </div>

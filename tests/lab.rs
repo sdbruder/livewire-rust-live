@@ -402,25 +402,66 @@ async fn the_lazy_component_renders_when_the_client_asks(app: Application) {
     );
 }
 
+fn island_call(method: &str, name: &str) -> Value {
+    json!([{
+        "method": method,
+        "params": [],
+        "metadata": {"island": {"name": name, "mode": "morph"}},
+    }])
+}
+
 #[laravel::test]
-async fn the_island_marks_its_region_and_answers_its_action(app: Application) {
+async fn an_island_action_answers_with_only_its_fragment(app: Application) {
     let html = app.get("/livewire/lab").await.text();
     let (page, components) = lab(&html);
     let ticker = snapshot_of(&components, "ticker");
 
-    // The markup carries the fragment pair the island client parses, and the action is inside it.
-    let markup = ticker["memo"]["name"]
-        .as_str()
-        .map(|_| html.clone())
-        .unwrap_or_default();
+    for name in [
+        "log", "always", "outer", "inner", "pair", "label", "details", "feed", "lazy",
+    ] {
+        assert!(
+            html.contains(&format!("FRAGMENT:type=island|name={name}")),
+            "{name} carries its fragment markers"
+        );
+    }
     assert!(
-        markup.contains("FRAGMENT:type=island|name=log"),
-        "the island markers exist"
+        html.contains("data-details-placeholder"),
+        "a skipped island shows its placeholder"
     );
-    assert!(markup.contains("ENDFRAGMENT:type=island|name=log"), "and close");
-    assert!(markup.contains("data-tick"), "the action lives inside the island");
+    assert!(
+        html.contains("data-lazy-placeholder"),
+        "a lazy island shows its placeholder"
+    );
+    assert!(
+        html.contains("wire:intersect.once=\"__lazyLoadIsland\""),
+        "the lazy island loads when it scrolls into view"
+    );
 
-    // An action called from outside the island still answers with the component's markup.
+    let acted = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &ticker, island_call("tick", "log")))
+        .await;
+
+    acted.assert_ok();
+    let effects = &acted.json()["components"][0]["effects"];
+    let fragments = effects["islandFragments"]
+        .as_array()
+        .expect("an island answer carries fragments");
+    assert_eq!(fragments.len(), 1, "only the targeted island answers");
+    assert!(
+        fragments[0].as_str().unwrap().contains("data-count>1<"),
+        "the island's state moved: {fragments:?}"
+    );
+    assert!(effects.get("html").is_none(), "the component's markup is not sent");
+}
+
+#[laravel::test]
+async fn a_full_update_skips_islands_unless_always(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let ticker = snapshot_of(&components, "ticker");
+
     let ticked = app
         .post(&page.update_uri)
         .header("x-livewire", "1")
@@ -428,10 +469,139 @@ async fn the_island_marks_its_region_and_answers_its_action(app: Application) {
         .await;
 
     ticked.assert_ok();
-    let effects = &ticked.json()["components"][0]["effects"];
+    let markup = ticked.json()["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("a full update sends the component's markup")
+        .to_owned();
+    assert!(markup.contains("data-shared>1<"), "the page markup moved");
+    assert!(markup.contains("data-always>1<"), "an always island follows");
     assert!(
-        effects["html"].as_str().unwrap().contains("data-count>1<"),
-        "the island's state moved"
+        markup.contains("name=log") && markup.contains("mode=skip"),
+        "a plain island is skipped"
+    );
+    assert!(
+        !markup.contains("data-count>1<"),
+        "the skipped island keeps its markup: {markup:.200}"
+    );
+}
+
+#[laravel::test]
+async fn islands_sharing_a_name_update_together(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let ticker = snapshot_of(&components, "ticker");
+
+    let acted = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &ticker, island_call("$refresh", "pair")))
+        .await;
+
+    acted.assert_ok();
+    let fragments = acted.json()["components"][0]["effects"]["islandFragments"]
+        .as_array()
+        .expect("fragments")
+        .clone();
+    assert_eq!(fragments.len(), 2, "both islands with that name answer");
+    for fragment in &fragments {
+        assert!(
+            fragment.as_str().unwrap().contains("data-pair-"),
+            "the pair's markup: {fragment}"
+        );
+    }
+}
+
+#[laravel::test]
+async fn an_island_with_value_is_a_local(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let ticker = snapshot_of(&components, "ticker");
+
+    let acted = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &ticker, island_call("$refresh", "label")))
+        .await;
+
+    acted.assert_ok();
+    let fragment = acted.json()["components"][0]["effects"]["islandFragments"][0]
+        .as_str()
+        .expect("a fragment")
+        .to_owned();
+    assert!(
+        fragment.contains("data-label>0<"),
+        "the with value reads the component: {fragment}"
+    );
+}
+
+#[laravel::test]
+async fn a_nested_island_updates_without_its_parent(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let ticker = snapshot_of(&components, "ticker");
+
+    let acted = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &ticker, island_call("$refresh", "inner")))
+        .await;
+
+    acted.assert_ok();
+    let fragment = acted.json()["components"][0]["effects"]["islandFragments"][0]
+        .as_str()
+        .expect("a fragment")
+        .to_owned();
+    assert!(fragment.contains("data-inner>0<"), "the nested island: {fragment}");
+    assert!(!fragment.contains("data-outer"), "the parent island stays: {fragment}");
+}
+
+#[laravel::test]
+async fn a_skipped_island_waits_for_its_action(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let ticker = snapshot_of(&components, "ticker");
+
+    assert!(html.contains("data-details-placeholder"), "the placeholder is rendered");
+    assert!(!html.contains("data-details>"), "the body is not rendered yet");
+
+    let acted = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &ticker, island_call("$refresh", "details")))
+        .await;
+
+    acted.assert_ok();
+    let fragment = acted.json()["components"][0]["effects"]["islandFragments"][0]
+        .as_str()
+        .expect("a fragment")
+        .to_owned();
+    assert!(
+        fragment.contains("data-details>Details: 0<"),
+        "the body arrives on its action: {fragment}"
+    );
+}
+
+#[laravel::test]
+async fn an_action_can_stream_an_island(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let ticker = snapshot_of(&components, "ticker");
+
+    let streamed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &ticker, call("stream_feed")))
+        .await;
+
+    streamed.assert_ok();
+    let body = streamed.text();
+    assert!(
+        body.contains(r#""type":"island""#),
+        "an island frame comes first: {body:.160}"
+    );
+    assert!(
+        body.contains("data-feed>Feed: 1<"),
+        "the frame carries the island: {body:.160}"
     );
 }
 

@@ -13,11 +13,11 @@ async fn make_livewire_writes_a_module_and_its_view(app: Application) {
         .assert_output_contains("created");
 
     let module = path.join("src/livewire/pages/counter.rs");
-    let view = path.join("resources/views/livewire/pages/counter.livewire");
+    let view = path.join("resources/views/livewire/pages/⚡counter.livewire");
 
     let module_source = std::fs::read_to_string(&module).expect("the module was written");
     assert!(module_source.contains("pub struct Counter"));
-    assert!(module_source.contains("#[livewire(view = \"livewire.pages.counter\")]"));
+    assert!(module_source.contains("#[livewire(view = \"livewire.pages.⚡counter\")]"));
     assert!(
         std::fs::read_to_string(&view)
             .expect("the view was written")
@@ -126,7 +126,7 @@ async fn published_stubs_are_what_the_generator_copies(app: Application) {
     );
     assert!(module.contains("pub struct Counter"));
     assert!(
-        module.contains("#[livewire(view = \"livewire.counter\")]"),
+        module.contains("#[livewire(view = \"livewire.⚡counter\")]"),
         "the stub's placeholder view is filled in, without doubling the namespace"
     );
 }
@@ -156,7 +156,7 @@ async fn livewire_convert_moves_a_component_between_its_two_forms(app: Applicati
     let directory = tempfile::tempdir().expect("a temporary directory");
     let path = directory.path();
     let module = path.join("src/livewire/counter.rs");
-    let view = path.join("resources/views/livewire/counter.livewire");
+    let view = path.join("resources/views/livewire/⚡counter.livewire");
 
     app.command(&format!("make:livewire counter --sfc --path {}", path.display()))
         .await
@@ -170,7 +170,7 @@ async fn livewire_convert_moves_a_component_between_its_two_forms(app: Applicati
     assert!(
         std::fs::read_to_string(&module)
             .expect("the module")
-            .contains("#[livewire(view = \"livewire.counter\")]")
+            .contains("#[livewire(view = \"livewire.⚡counter\")]")
     );
     assert!(view.exists(), "the markup moved into a view");
 
