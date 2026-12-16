@@ -167,6 +167,215 @@ async fn the_lab_page_mounts_every_point(app: Application) {
 }
 
 #[laravel::test]
+async fn tagged_computed_values_flush_together(app: Application) {
+    let html = app.get("/livewire/computed-tags").await.text();
+    let (page, components) = lab(&html);
+    let computed = snapshot_of(&components, "computed-tags");
+    let cached = tag_text(&html, "data-computed-cached");
+    let persisted = tag_text(&html, "data-computed-persisted");
+
+    // The mount computes without storing; the first update stores both values.
+    let stored = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &computed, call("$refresh")))
+        .await;
+    stored.assert_ok();
+    let body = stored.json();
+    let markup = body["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("markup")
+        .to_owned();
+    let stored_cached = tag_text(&markup, "data-computed-cached");
+    let stored_persisted = tag_text(&markup, "data-computed-persisted");
+    assert_ne!(stored_cached, cached);
+    assert_ne!(stored_persisted, persisted);
+    let snapshot: Value =
+        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("snapshot")).expect("json");
+
+    // The next update reads both cached values.
+    let refreshed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &snapshot, call("$refresh")))
+        .await;
+    refreshed.assert_ok();
+    let markup = refreshed.json()["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("markup")
+        .to_owned();
+    assert_eq!(
+        tag_text(&markup, "data-computed-cached"),
+        stored_cached,
+        "a cached tag stays"
+    );
+    assert_eq!(
+        tag_text(&markup, "data-computed-persisted"),
+        stored_persisted,
+        "a persisted tag stays"
+    );
+
+    let flushed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &snapshot, call("flush_posts")))
+        .await;
+    flushed.assert_ok();
+    let body = flushed.json();
+    let markup = body["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("markup")
+        .to_owned();
+    let flushed_cached = tag_text(&markup, "data-computed-cached");
+    let flushed_persisted = tag_text(&markup, "data-computed-persisted");
+    assert_ne!(
+        flushed_cached, stored_cached,
+        "flushing posts recomputes the tagged cache value"
+    );
+    assert_ne!(
+        flushed_persisted, stored_persisted,
+        "flushing posts recomputes the tagged persisted value"
+    );
+
+    let snapshot: Value =
+        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("snapshot")).expect("json");
+    let again = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &snapshot, call("$refresh")))
+        .await;
+    again.assert_ok();
+    let markup = again.json()["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("markup")
+        .to_owned();
+    assert_eq!(tag_text(&markup, "data-computed-cached"), flushed_cached);
+    assert_eq!(tag_text(&markup, "data-computed-persisted"), flushed_persisted);
+}
+
+#[laravel::test]
+async fn configured_locations_namespaces_and_emoji_directories_render(app: Application) {
+    let html = app.get("/livewire/configured-paths").await.text();
+    let (page, components) = lab(&html);
+    assert!(html.contains("data-located-card"), "a configured location resolves");
+    assert!(
+        html.contains("data-located-include"),
+        "an include falls back to that location"
+    );
+    assert!(html.contains("data-namespaced-card"), "a configured namespace resolves");
+
+    for (name, marker) in [
+        ("located-card", "data-located-count>1<"),
+        ("namespaced-card", "data-namespaced-count>1<"),
+    ] {
+        let snapshot = snapshot_of(&components, name);
+        let updated = app
+            .post(&page.update_uri)
+            .header("x-livewire", "1")
+            .json(update(&page, &snapshot, call("increment")))
+            .await;
+        updated.assert_ok();
+        let markup = updated.json()["components"][0]["effects"]["html"]
+            .as_str()
+            .expect("markup")
+            .to_owned();
+        assert!(markup.contains(marker), "{name} updates: {markup}");
+    }
+
+    let html = app.get("/livewire/folder-view").await.text();
+    let (page, components) = lab(&html);
+    assert!(html.contains("data-folder-view"), "an emoji directory resolves");
+    let folder = snapshot_of(&components, "folder-view");
+    let updated = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &folder, call("increment")))
+        .await;
+    updated.assert_ok();
+    let markup = updated.json()["components"][0]["effects"]["html"]
+        .as_str()
+        .expect("markup")
+        .to_owned();
+    assert!(
+        markup.contains("data-folder-count>1<"),
+        "the folder view updates: {markup}"
+    );
+}
+
+#[laravel::test]
+async fn the_gap_examples_are_embeddable(app: Application) {
+    for (path, marker) in [
+        ("/examples/computed-tags", "data-computed-tags"),
+        ("/examples/configured-paths", "data-located-card"),
+        ("/examples/configured-paths", "data-namespaced-card"),
+        ("/examples/folder-view", "data-folder-view"),
+    ] {
+        let response = app.get(path).await;
+        response.assert_ok();
+        let html = response.text();
+        assert!(html.contains(marker), "{path} renders {marker}");
+    }
+}
+
+#[laravel::test]
+async fn the_ticker_snapshot_lists_islands_and_loads_a_nested_placeholder(app: Application) {
+    let html = app.get("/livewire/lab").await.text();
+    let (page, components) = lab(&html);
+    let ticker = snapshot_of(&components, "ticker");
+
+    let islands = ticker["memo"]["islands"].as_array().expect("memo.islands");
+    let names: Vec<&str> = islands
+        .iter()
+        .map(|island| island["name"].as_str().expect("an island name"))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            "log",
+            "always",
+            "outer",
+            "inner",
+            "pair",
+            "pair",
+            "label",
+            "details",
+            "feed",
+            "lazy",
+            "nested-placeholder",
+        ]
+    );
+    assert!(
+        islands
+            .iter()
+            .all(|island| island["token"].as_str().is_some_and(|token| !token.is_empty())),
+        "every island carries a token"
+    );
+
+    assert!(
+        html.contains("data-nested-placeholder"),
+        "the nested placeholder renders"
+    );
+    assert!(html.contains("nested loading 0"), "it reads the component data");
+    assert!(
+        html.contains("wire:intersect.once=\"__lazyLoadIsland\""),
+        "the placeholder loads when scrolled into view"
+    );
+
+    let loaded = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(&page, &ticker, island_call("$refresh", "nested-placeholder")))
+        .await;
+    loaded.assert_ok();
+    let fragment = loaded.json()["components"][0]["effects"]["islandFragments"][0]
+        .as_str()
+        .expect("a fragment")
+        .to_owned();
+    assert!(fragment.contains("data-nested-content"), "{fragment}");
+    assert!(fragment.contains("Nested lazy: 0"), "{fragment}");
+}
+
+#[laravel::test]
 async fn the_effects_demo_answers_in_each_shape(app: Application) {
     let html = app.get("/livewire/lab").await.text();
     let (page, components) = lab(&html);
