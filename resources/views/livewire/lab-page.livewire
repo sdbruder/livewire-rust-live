@@ -97,8 +97,10 @@
         <p class="muted">
             An action inside an island answers with only that island's fragment, and a full
             update skips islands unless they are <code>always</code>. Nested and same-name
-            islands update as a group, <code>with:</code> values become locals, and
-            <code>stream_island</code> sends a fragment while the action runs.
+            islands update as a group, <code>with:</code> values become locals,
+            <code>stream_island</code> sends a fragment while the action runs, and a lazy
+            island's <code>@placeholder</code> may sit inside a condition. The snapshot lists
+            every island in source order as <code>memo.islands</code>.
         </p>
         <livewire:ticker wire:key="lab-ticker" />
     
@@ -207,6 +209,42 @@
         <livewire:locale wire:key="lab-locale" />
 
         {{ code("rust", "16-locale.rs") }}
+    </section>
+
+    <section data-point="17">
+        <h2>17 · Computed cache tags</h2>
+        <p class="muted">
+            <code>computed(cache, tags(..))</code> keys the value by each tag's generation;
+            <code>livewire::computed::flush_tags(["posts"])</code> invalidates every value that
+            carries the tag and leaves untagged entries alone.
+        </p>
+        <livewire:computed-tags wire:key="lab-computed-tags" />
+
+        {{ code("rust", "17-computed-tags.rs") }}
+    </section>
+
+    <section data-point="18">
+        <h2>18 · Component locations and namespaces</h2>
+        <p class="muted">
+            The application adds a <code>component_locations</code> directory and a
+            <code>component_namespaces</code> entry. One view resolves from each, and an include
+            beside the located view resolves from the same directory.
+        </p>
+        <livewire:located-card wire:key="lab-located-card" />
+        <livewire:namespaced-card wire:key="lab-namespaced-card" />
+
+        {{ code("rust", "18-configured-paths.rs") }}
+    </section>
+
+    <section data-point="19">
+        <h2>19 · Emoji directory</h2>
+        <p class="muted">
+            The component names <code>livewire.folder-view</code>; its file sits in
+            <code>⚡folder-view/folder-view.livewire</code>, upstream's multi-file directory form.
+        </p>
+        <livewire:folder-view wire:key="lab-folder-view" />
+
+        {{ code("rust", "19-folder-view.rs") }}
     </section>
 
 </div>

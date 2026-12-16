@@ -1,7 +1,10 @@
 //! The Livewire components this application demonstrates.
 
+pub mod computed_tags;
+pub mod configured_paths;
 pub mod counter;
 pub mod deferred;
+pub mod folder_view;
 pub mod guard;
 pub mod lab;
 pub mod locale;

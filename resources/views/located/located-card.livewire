@@ -1,0 +1,10 @@
+<div class="card" data-located-card>
+    <h2>Configured location</h2>
+    <p class="muted">
+        Found through <code>component_locations</code>: the view is named
+        <code>located-card</code> and lives in <code>resources/views/located/located-card.livewire</code>.
+    </p>
+    {% include "note.html" %}
+    <p>Count: <strong data-located-count>{{ count }}</strong></p>
+    <button type="button" wire:click="increment" data-located-increment>+</button>
+</div>

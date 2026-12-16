@@ -1,0 +1,14 @@
+{% extends "layouts.app" %}
+
+{% block title %}Configured paths{% endblock %}
+
+{% block content %}
+    <h1>Configured component paths</h1>
+    <p class="muted">
+        One view resolves through <code>component_locations</code> and the other through
+        <code>component_namespaces</code>.
+    </p>
+
+    {{ livewire("located-card", {}, "located-card-main") }}
+    {{ livewire("namespaced-card", {}, "namespaced-card-main") }}
+{% endblock %}

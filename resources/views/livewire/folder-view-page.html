@@ -1,0 +1,13 @@
+{% extends "layouts.app" %}
+
+{% block title %}Emoji directory{% endblock %}
+
+{% block content %}
+    <h1>A view in a counting-emoji directory</h1>
+    <p class="muted">
+        The component names <code>livewire.folder-view</code>; the file sits in
+        <code>⚡folder-view/folder-view.livewire</code>.
+    </p>
+
+    {{ livewire("folder-view", {}, "folder-view-main") }}
+{% endblock %}

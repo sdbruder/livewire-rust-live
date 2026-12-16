@@ -76,6 +76,17 @@ fn snapshot_of(components: &[(String, Value)], name: &str) -> Value {
         .unwrap_or_else(|| panic!("the page mounts {name}"))
 }
 
+/// The text inside the element whose opening tag carries `marker`.
+fn tag_text(html: &str, marker: &str) -> String {
+    let start = html[html.find(marker).expect("the marker renders")..]
+        .find('>')
+        .map(|offset| html.find(marker).expect("the marker renders") + offset + 1)
+        .expect("the tag ends");
+    let rest = &html[start..];
+    let end = rest.find('<').unwrap_or(rest.len());
+    rest[..end].trim().to_owned()
+}
+
 fn update(page: &Page, snapshot: &Value, calls: Value) -> Value {
     json!({
         "_token": page.token,
@@ -95,7 +106,7 @@ fn call(method: &str) -> Value {
 async fn the_lab_shows_the_code_behind_each_section(app: Application) {
     let html = app.get("/").await.text();
 
-    assert_eq!(html.matches("class=\"snippet\"").count(), 16, "one block per section");
+    assert_eq!(html.matches("class=\"snippet\"").count(), 19, "one block per section");
     assert!(
         html.contains("style=\"color:"),
         "the blocks are highlighted: no script ships for it"
@@ -114,7 +125,7 @@ async fn the_lab_shows_the_code_behind_each_section(app: Application) {
 async fn the_lab_page_mounts_every_point(app: Application) {
     let html = app.get("/livewire/lab").await.text();
 
-    assert_eq!(html.matches("data-point=\"").count(), 16, "every point has a section");
+    assert_eq!(html.matches("data-point=\"").count(), 19, "every point has a section");
     for name in [
         "lab-page",
         "counter",
@@ -128,6 +139,10 @@ async fn the_lab_page_mounts_every_point(app: Application) {
         "upload",
         "streamer",
         "locale",
+        "computed-tags",
+        "located-card",
+        "namespaced-card",
+        "folder-view",
     ] {
         assert!(html.contains(&format!("wire:name=\"{name}\"")), "{name} is mounted");
     }
@@ -417,13 +432,26 @@ async fn an_island_action_answers_with_only_its_fragment(app: Application) {
     let ticker = snapshot_of(&components, "ticker");
 
     for name in [
-        "log", "always", "outer", "inner", "pair", "label", "details", "feed", "lazy",
+        "log",
+        "always",
+        "outer",
+        "inner",
+        "pair",
+        "label",
+        "details",
+        "feed",
+        "lazy",
+        "nested-placeholder",
     ] {
         assert!(
             html.contains(&format!("FRAGMENT:type=island|name={name}")),
             "{name} carries its fragment markers"
         );
     }
+    assert!(
+        html.contains("data-nested-placeholder"),
+        "a placeholder nested inside a conditional renders"
+    );
     assert!(
         html.contains("data-details-placeholder"),
         "a skipped island shows its placeholder"

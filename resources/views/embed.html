@@ -68,6 +68,13 @@
   {{ livewire("deferred", {"title": "Late"}, "embed-deferred") }}
 {% elif demo == "ticker" %}
   {{ livewire("ticker", {}, "embed-ticker") }}
+{% elif demo == "computed-tags" %}
+  {{ livewire("computed-tags", {}, "embed-computed-tags") }}
+{% elif demo == "configured-paths" %}
+  {{ livewire("located-card", {}, "embed-located-card") }}
+  {{ livewire("namespaced-card", {}, "embed-namespaced-card") }}
+{% elif demo == "folder-view" %}
+  {{ livewire("folder-view", {}, "embed-folder-view") }}
 {% elif demo == "teleport" %}
   {{ livewire("lab-teleport", {}, "embed-teleport") }}
 {% elif demo == "post-card" %}

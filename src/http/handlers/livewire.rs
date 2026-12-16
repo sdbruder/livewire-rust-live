@@ -67,6 +67,21 @@ pub async fn ticker() -> View {
     view("livewire.ticker-page", ())
 }
 
+/// Renders the tagged computed properties demo.
+pub async fn computed_tags() -> View {
+    view("livewire.computed-tags-page", ())
+}
+
+/// Renders components whose views live in configured locations and namespaces.
+pub async fn configured_paths() -> View {
+    view("livewire.configured-paths-page", ())
+}
+
+/// Renders a component whose view lives in an emoji-named directory.
+pub async fn folder_view() -> View {
+    view("livewire.folder-view-page", ())
+}
+
 /// Renders a lazy component, whose first render is its placeholder.
 pub async fn deferred() -> View {
     view("livewire.deferred-page", ())

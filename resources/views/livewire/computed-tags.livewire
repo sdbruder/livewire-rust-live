@@ -1,0 +1,15 @@
+<div class="card" data-computed-tags>
+    <h2>Computed cache tags</h2>
+    <p class="muted">
+        Both labels are computed properties stored in the cache. Only the first two use tags; the
+        third is untagged. <em>Flush posts</em> invalidates every value carrying the <code>posts</code>
+        tag, leaving the untagged one alone.
+    </p>
+
+    <p>State: <strong data-computed-count>{{ count }}</strong></p>
+    <p>Tagged cache: <strong data-computed-cached>{{ cached_label }}</strong></p>
+    <p>Tagged persist: <strong data-computed-persisted>{{ persisted_label }}</strong></p>
+
+    <button type="button" wire:click="bump" data-computed-bump>Bump state</button>
+    <button type="button" wire:click="flush_posts" data-computed-flush>Flush posts tag</button>
+</div>

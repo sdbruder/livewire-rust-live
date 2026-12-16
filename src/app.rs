@@ -15,6 +15,10 @@ pub fn configure() -> ApplicationBuilder {
             let mut livewire = config.get::<livewire::LivewireConfig>().cloned().unwrap_or_default();
             livewire.component_placeholder = Some("livewire.placeholder".to_owned());
             livewire.legacy_model_binding = true;
+            livewire.component_locations.push("resources/views/located".to_owned());
+            livewire
+                .component_namespaces
+                .insert("configured".to_owned(), "resources/views/configured".to_owned());
             config.set(livewire);
         })
         // An upload the browser never finished is nobody's after its signed URL expires, so the
@@ -91,6 +95,18 @@ pub fn configure() -> ApplicationBuilder {
                     components
                         .register::<crate::livewire::locale::LocaleDemo>("locale")
                         .expect("the locale demo is registered once");
+                    components
+                        .register::<crate::livewire::computed_tags::ComputedTags>("computed-tags")
+                        .expect("the computed tags demo is registered once");
+                    components
+                        .register::<crate::livewire::configured_paths::LocatedCard>("located-card")
+                        .expect("the located component is registered once");
+                    components
+                        .register::<crate::livewire::configured_paths::NamespacedCard>("namespaced-card")
+                        .expect("the namespaced component is registered once");
+                    components
+                        .register::<crate::livewire::folder_view::FolderView>("folder-view")
+                        .expect("the emoji-directory component is registered once");
                     components
                         .register::<crate::livewire::lab::LabTeleport>("lab-teleport")
                         .expect("the teleport demo is registered once");

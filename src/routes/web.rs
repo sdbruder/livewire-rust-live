@@ -12,6 +12,9 @@ pub fn routes(route: &mut Router) {
     route.get("/livewire/profile", livewire::profile);
     route.get("/livewire/deferred", livewire::deferred);
     route.get("/livewire/ticker", livewire::ticker);
+    route.get("/livewire/computed-tags", livewire::computed_tags);
+    route.get("/livewire/configured-paths", livewire::configured_paths);
+    route.get("/livewire/folder-view", livewire::folder_view);
     route.get("/livewire/nested", livewire::nested);
     route
         .get("/livewire/post-list", livewire::post_list)

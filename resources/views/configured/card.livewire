@@ -1,0 +1,9 @@
+<div class="card" data-namespaced-card>
+    <h2>Configured namespace</h2>
+    <p class="muted">
+        Found through <code>component_namespaces</code>: the view is named
+        <code>configured::card</code> and lives in <code>resources/views/configured/card.livewire</code>.
+    </p>
+    <p>Count: <strong data-namespaced-count>{{ count }}</strong></p>
+    <button type="button" wire:click="increment" data-namespaced-increment>+</button>
+</div>

@@ -1,0 +1,14 @@
+{% extends "layouts.app" %}
+
+{% block title %}Computed tags{% endblock %}
+
+{% block content %}
+    <h1>Computed cache tags</h1>
+    <p class="muted">
+        <code>#[livewire(computed(cache, tags("stats", "posts")))]</code> keys the value by each tag's
+        generation; <code>livewire::computed::flush_tags(["posts"])</code> makes every value carrying
+        the tag recompute on the next read.
+    </p>
+
+    {{ livewire("computed-tags", {}, "computed-tags-main") }}
+{% endblock %}
