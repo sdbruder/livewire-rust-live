@@ -78,6 +78,17 @@ fn update(page: &Page, snapshot: &str, updates: Value, calls: Value) -> Value {
     })
 }
 
+/// Stores the response snapshot on `page` and returns its parsed JSON.
+fn remember_snapshot(page: &mut Page, body: &Value) -> Value {
+    let encoded = body["components"][0]["snapshot"]
+        .as_str()
+        .expect("a snapshot")
+        .to_owned();
+    let snapshot: Value = serde_json::from_str(&encoded).expect("valid JSON");
+    page.snapshot = encoded;
+    snapshot
+}
+
 /// Posts one batch whose only call is `save`, which is the validation action.
 macro_rules! save {
     ($app:expr, $page:expr, $snapshot:expr, $updates:expr) => {
@@ -864,7 +875,7 @@ async fn a_lazy_component_renders_a_placeholder_then_its_view(app: Application) 
             &page,
             &page.snapshot,
             json!({}),
-            json!([{"method": "$refresh", "params": [], "metadata": {}}]),
+            json!([{"method": "__lazyLoad", "params": [], "metadata": {}}]),
         ))
         .await;
 
@@ -882,6 +893,259 @@ async fn a_lazy_component_renders_a_placeholder_then_its_view(app: Application) 
         snapshot["memo"]["lazyLoaded"],
         json!(true),
         "the component is loaded now"
+    );
+}
+
+#[laravel::test]
+async fn a_lazy_placeholder_refuses_other_updates_and_calls_until_loaded(_app: Application) {
+    let app = app::testing::configure().with_envs([("APP_DEBUG", "false")]).create();
+    let html = app.get("/livewire/deferred").await.text();
+    let page = parse(&html);
+
+    for (label, updates, calls) in [
+        (
+            "$refresh",
+            json!({}),
+            json!([{"method": "$refresh", "params": [], "metadata": {}}]),
+        ),
+        (
+            "$set",
+            json!({}),
+            json!([{"method": "$set", "params": ["title", "Nope"], "metadata": {}}]),
+        ),
+        (
+            "$commit",
+            json!({}),
+            json!([{"method": "$commit", "params": [], "metadata": {}}]),
+        ),
+        ("an empty call list", json!({}), json!([])),
+        ("a property update", json!({"title": "Nope"}), json!([])),
+    ] {
+        let refused = app
+            .post(&page.update_uri)
+            .header("x-livewire", "1")
+            .json(update(&page, &page.snapshot, updates, calls))
+            .await;
+
+        refused.assert_status(419);
+        assert!(refused.text().is_empty(), "{label} leaks nothing");
+    }
+
+    let loaded = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "__lazyLoad", "params": [], "metadata": {}}]),
+        ))
+        .await;
+
+    loaded.assert_ok();
+    let body = loaded.json();
+    let snapshot: Value =
+        serde_json::from_str(body["components"][0]["snapshot"].as_str().expect("a snapshot")).expect("valid JSON");
+    assert_eq!(snapshot["memo"]["lazyLoaded"], json!(true));
+}
+
+#[laravel::test]
+async fn a_page_that_redirects_in_mount_answers_with_a_redirect(app: Application) {
+    let response = app.get("/livewire/page-redirect").await;
+    assert_eq!(response.status(), 302, "a mount redirect is an HTTP redirect");
+    let location = response
+        .headers()
+        .get("location")
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+        .to_owned();
+    assert_eq!(location, "/livewire/page-demo");
+    assert!(
+        !response.text().contains("data-redirect-page"),
+        "the page body does not render"
+    );
+
+    let with_header = app.get("/livewire/page-redirect").header("x-livewire", "1").await;
+    assert_eq!(
+        with_header.status(),
+        302,
+        "the page route still redirects when the request carries the Livewire header"
+    );
+}
+
+#[laravel::test]
+async fn nested_and_array_uploads_append_and_remove(app: Application) {
+    let mut page = parse(&app.get("/livewire/upload").await.text());
+
+    let asked = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "_startUpload", "params": ["photo"], "metadata": {}}]),
+        ))
+        .await;
+    asked.assert_ok();
+    let url = asked.json()["components"][0]["effects"]["dispatches"]
+        .as_array()
+        .expect("a dispatch")
+        .iter()
+        .find(|event| event["name"] == "upload:generatedSignedUrl")
+        .expect("the signed URL")["params"]["url"]
+        .as_str()
+        .expect("a URL")
+        .to_owned();
+
+    let boundary = "----livewiretest2";
+    let multipart = format!(
+        "--{boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"one.txt\"\r\nContent-Type: text/plain\r\n\r\nfirst\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"files[]\"; filename=\"two.txt\"\r\nContent-Type: text/plain\r\n\r\nsecond\r\n--{boundary}--\r\n"
+    );
+    let stored = app
+        .post(&url)
+        .header("accept", "application/json")
+        .header("x-csrf-token", &page.token)
+        .header("content-type", format!("multipart/form-data; boundary={boundary}"))
+        .body(multipart)
+        .await;
+    assert_eq!(stored.status(), 200, "the upload is accepted: {}", stored.text());
+    let stored: Value = serde_json::from_str(&stored.text()).expect("paths");
+    let paths: Vec<String> = stored["paths"]
+        .as_array()
+        .expect("two paths")
+        .iter()
+        .map(|path| path.as_str().expect("a path").to_owned())
+        .collect();
+    assert_eq!(paths.len(), 2);
+    let filenames: Vec<String> = paths
+        .iter()
+        .map(|path| path.split_once(':').expect("token:name").1.to_owned())
+        .collect();
+
+    let finish = |page: &Page, name: &str, refs: Vec<String>, multiple: bool, append: bool| {
+        let call = json!([{
+            "method": "_finishUpload",
+            "params": [name, refs, multiple, append],
+            "metadata": {},
+        }]);
+        update(page, &page.snapshot, json!({}), call)
+    };
+
+    let finished = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(finish(&page, "photo", vec![paths[0].clone()], false, false))
+        .await;
+    finished.assert_ok();
+    let snapshot = remember_snapshot(&mut page, &finished.json());
+    assert_eq!(snapshot["data"]["photo"], json!(filenames[0]));
+
+    let nested = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(finish(&page, "form.attachment", vec![paths[1].clone()], false, false))
+        .await;
+    nested.assert_ok();
+    let snapshot = remember_snapshot(&mut page, &nested.json());
+    assert_eq!(
+        snapshot["data"]["form"][0]["attachment"],
+        json!(filenames[1]),
+        "a nested file field is written through its dotted path"
+    );
+
+    let appended = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(finish(&page, "form.files", paths.clone(), true, true))
+        .await;
+    appended.assert_ok();
+    let snapshot = remember_snapshot(&mut page, &appended.json());
+    assert_eq!(
+        snapshot["data"]["form"][0]["files"],
+        json!([filenames[0], filenames[1]]),
+        "a multiple nested upload writes the whole array"
+    );
+
+    let appended = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(finish(&page, "form.files", vec![paths[0].clone()], true, true))
+        .await;
+    appended.assert_ok();
+    let snapshot = remember_snapshot(&mut page, &appended.json());
+    assert_eq!(
+        snapshot["data"]["form"][0]["files"],
+        json!([filenames[0], filenames[1], filenames[0]]),
+        "append adds to the existing array"
+    );
+
+    let single_to_array = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(finish(&page, "photos", vec![paths[0].clone()], false, false))
+        .await;
+    single_to_array.assert_ok();
+    let snapshot = remember_snapshot(&mut page, &single_to_array.json());
+    assert_eq!(snapshot["data"]["photos"], json!([filenames[0]]));
+
+    let single_to_array = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(finish(&page, "photos", vec![paths[1].clone()], false, false))
+        .await;
+    single_to_array.assert_ok();
+    let snapshot = remember_snapshot(&mut page, &single_to_array.json());
+    assert_eq!(
+        snapshot["data"]["photos"],
+        json!([filenames[0], filenames[1]]),
+        "a single upload appends to an array field"
+    );
+
+    let removed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "_removeUpload", "params": ["photos", filenames[0]], "metadata": {}}]),
+        ))
+        .await;
+    removed.assert_ok();
+    let body = removed.json();
+    let snapshot = remember_snapshot(&mut page, &body);
+    assert_eq!(
+        snapshot["data"]["photos"],
+        json!([filenames[1]]),
+        "remove takes the matching file out of the array"
+    );
+    let dispatches = body["components"][0]["effects"]["dispatches"]
+        .as_array()
+        .expect("a dispatch");
+    assert!(
+        dispatches
+            .iter()
+            .any(|event| event["name"] == "upload:removed" && event["params"]["name"] == "photos"),
+        "the browser is told which field lost a file"
+    );
+
+    let removed = app
+        .post(&page.update_uri)
+        .header("x-livewire", "1")
+        .json(update(
+            &page,
+            &page.snapshot,
+            json!({}),
+            json!([{"method": "_removeUpload", "params": ["photo", filenames[0]], "metadata": {}}]),
+        ))
+        .await;
+    removed.assert_ok();
+    let snapshot = remember_snapshot(&mut page, &removed.json());
+    assert_eq!(
+        snapshot["data"]["photo"],
+        json!(""),
+        "removing the single file clears the field"
     );
 }
 

@@ -18,3 +18,10 @@ pub async fn page_demo(registry: Inject<Arc<ComponentRegistry>>) -> Html {
     let params = Params::Named(Map::from_iter([("title".to_owned(), json!("A page component"))]));
     Html::raw(livewire::page::render_page(&registry, "page-demo", params).expect("the page component renders"))
 }
+
+/// Answers with a page that redirects from its mount hook.
+pub async fn page_redirect(registry: Inject<Arc<ComponentRegistry>>) -> Html {
+    Html::raw(
+        livewire::page::render_page(&registry, "page-redirect", Params::default()).expect("the redirect page renders"),
+    )
+}

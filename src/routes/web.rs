@@ -39,6 +39,7 @@ pub fn routes(route: &mut Router) {
         .middleware(crate::http::middleware::embed_frames);
     // The published links still name the old path.
     route.get("/livewire/lab", page::lab);
+    route.get("/livewire/page-redirect", page::page_redirect);
     route
         .get("/livewire/page-demo", page::page_demo)
         .without_middleware::<laravel::http::middleware::SecurityHeaders>()
