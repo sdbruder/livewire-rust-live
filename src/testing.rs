@@ -15,6 +15,8 @@ pub fn configure() -> ApplicationBuilder {
             ("BCRYPT_ROUNDS", "4"),
             ("BROADCAST_CONNECTION", "discard"),
             ("CACHE_STORE", "memory"),
+            // Each test gets a private database, so parallel runs never contend on a file slot.
+            ("DATABASE_URL", "sqlite::memory:"),
             ("FEATURE_STORE", "memory"),
             ("INERTIA_SSR", "false"),
             ("MAIL_MAILER", "log"),
