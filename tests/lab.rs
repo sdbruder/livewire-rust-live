@@ -865,6 +865,20 @@ async fn the_nested_child_keeps_answering_on_later_bumps(app: Application) {
     let wrapper = snapshot_of(&components, "nested-wrapper");
     let child = snapshot_of(&components, "nested-child");
 
+    let wrapper_id = wrapper["memo"]["id"].as_str().expect("the wrapper's ID");
+    let child_id = child["memo"]["id"].as_str().expect("the child's ID");
+    let key = wrapper["memo"]["children"]
+        .as_object()
+        .expect("the wrapper's children")
+        .iter()
+        .find_map(|(key, entry)| (entry.get(1).and_then(Value::as_str) == Some(child_id)).then_some(key))
+        .expect("the child's key");
+    assert_eq!(
+        child["memo"]["parent"],
+        json!([wrapper_id, key]),
+        "the child snapshot names its parent and key"
+    );
+
     // The client sends the quiet child beside the parent that acts.
     let first = app
         .post(&page.update_uri)

@@ -503,6 +503,16 @@ async fn a_text_query_field_keeps_a_json_looking_value(app: Application) {
 }
 
 #[laravel::test]
+async fn a_repeated_query_key_keeps_the_last_value(app: Application) {
+    let response = app.get("/livewire/counter?q=old&q=new&page=5&page=2").await;
+    response.assert_ok();
+
+    let html = response.text();
+    assert!(html.contains("data-search>new<"), "the last text value wins");
+    assert!(html.contains("data-page>page 2<"), "the last page value wins");
+}
+
+#[laravel::test]
 async fn the_url_effect_describes_each_query_string_field(app: Application) {
     let html = app.get("/livewire/counter").await.text();
     let effects: Value = serde_json::from_str(&unescape(
