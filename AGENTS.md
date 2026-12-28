@@ -39,6 +39,8 @@ This is a Laravel for Rust application whose demo pages are server-rendered Jinj
 Load the relevant skill under `.agents/skills/` when working on these areas:
 
 - `writing-laravel-rust-apps` — Locating version-matched framework docs, application structure, resource handlers, action functions, and Rust style.
+- `upgrading-laravel-rust` — Upgrading the framework to a new release, reading its upgrade guide, and verifying the result.
+- `ai-sdk` — Agents, tools, structured output, streaming, conversations, embeddings, media, and AI tests.
 - `database-and-models` — Models, typed queries, relationships, forward-only migrations, schema builder, and factories.
 - `validation-and-input` — Typed request bodies (`Valid<T>`), query structs (`Query<T>`), authorization hooks, and custom rules.
 - `auth-and-authorization` — Session/request authentication, auth pages, `#[policy]` structs, and permission checks.
