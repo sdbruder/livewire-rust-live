@@ -474,15 +474,32 @@ async fn a_download_action_returns_a_file_instead_of_markup(app: Application) {
 
 #[laravel::test]
 async fn a_query_string_field_starts_from_the_page_url(app: Application) {
-    let response = app.get("/livewire/counter?q=widgets&page=3").await;
+    let response = app
+        .get("/livewire/counter?q=widgets&page=3")
+        .header("referer", "http://localhost/livewire/counter?q=old&page=1")
+        .await;
     response.assert_ok();
 
     let html = response.text();
     assert!(
         html.contains("data-search>widgets<"),
-        "the query string reached the field"
+        "the page's own query string reached the field"
     );
     assert!(html.contains("data-page>page 3<"), "and reached the second field");
+}
+
+#[laravel::test]
+async fn a_text_query_field_keeps_a_json_looking_value(app: Application) {
+    for (query, expected) in [("2024", "2024"), ("true", "true"), ("%5B123%5D", "[123]")] {
+        let response = app.get(format!("/livewire/counter?q={query}&page=2")).await;
+        response.assert_ok();
+
+        let html = response.text();
+        assert!(
+            html.contains(&format!("data-search>{expected}<")),
+            "the text field kept {expected}"
+        );
+    }
 }
 
 #[laravel::test]
